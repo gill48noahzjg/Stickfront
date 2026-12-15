@@ -19,8 +19,21 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
   - **Conquest:** capture posts A, B and C and drain the other team's reinforcements.
   - **Deathmatch:** first team to the knockout target wins.
   - **Survival:** fight waves of red stickmen that grow every round.
-- **Setup screen:** choose the map, game type, team sizes (1–16 per side), difficulty, number of grenades, whether pickups are on, and a loadout of 2 weapons.
-- **Weapons:** rifle, repeater, shotgun, sniper (hits instantly) and rocket launcher. Weapons overheat if you fire too long. Aiming zooms you into first person.
+- **Setup screen:** choose the map, game type, team sizes (1–16 per side), difficulty, number of grenades, whether pickups and jetpacks are on, and a loadout of 2 weapons.
+- **11 weapons (pick 2):**
+  - **Rifle, Repeater, Shotgun:** the basics.
+  - **Sniper:** hits instantly.
+  - **Rocket:** explodes and hits groups.
+  - **Bouncer:** bolts ricochet off walls up to 3 times.
+  - **Freeze Ray:** a short beam that slows enemies down.
+  - **Chain Zapper:** lightning that jumps between up to 3 enemies.
+  - **Seeker:** homing missiles.
+  - **Minigun:** spins up into a bolt storm.
+  - **Railgun:** charges up, then shoots through every enemy in a line.
+
+  Weapons overheat if you fire too long. Aiming zooms you into first person.
+- **Vehicles:** four mounted heavy turrets per map, plus one hover tank for each team. A tank has 600 health and fires explosive shells, and its turret follows your aim. It respawns 22 seconds after it's destroyed. Bots use turrets and drive tanks too.
+- **Jetpacks** (setup option): hold JUMP in the air to fly. A fuel bar shows what's left, and fuel refills on the ground.
 - **Grenades** bounce off walls and explode after about 2 seconds.
 - **Pickups:** med kit, shield, damage boost, speed boost, no overheat, extra grenades, and weapon upgrades of up to 3 stars.
 - **Getting around:** jump pads, stairs, rooftops, and bushes that hide you from enemies farther than about 6 steps away.
@@ -34,5 +47,6 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
 | Shoot | Hold FIRE, and drag it to aim | Left-click |
 | Aim / zoom | AIM button (switches on and off) | Hold right-click |
 | Grenade | NADE button | G |
-| Jump | JUMP button | Space |
+| Jump / jetpack | JUMP button (hold it in the air) | Space (hold it in the air) |
+| Enter or exit a turret or tank | USE button | E |
 | Switch weapon | Tap a weapon at the top | 1 or 2, Q, or the mouse wheel |
