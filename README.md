@@ -56,11 +56,21 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
 
 You start with a rifle and 500 points, and each round brings more dinosaurs.
 
+**Setup options for Dino Rounds**
+- **Arena: Open field** puts you on the Desert or Jungle map.
+- **Arena: Holdout** puts you inside a building:
+  - **Outpost:** concrete, in the desert.
+  - **Lodge:** timber, in the jungle.
+
+  Each building has two floors, a basement, several rooms and doors you buy to open. Dinosaurs rip the boards off the entrances to get in, and you hold E (or the FIX button) by an entrance to rebuild the boards for +10 points each. Jetpacks are off indoors, and an Alpha Raptor replaces the T-Rex.
+- **Enemy stickmen:** None (just dinosaurs) up to 16. Red stickmen fight both you and the dinosaurs.
+
 **Dinosaurs**
 - **Raptor:** fast, and leaps up at you.
 - **Spitter:** keeps its distance and spits acid that slows you down.
 - **Trike:** charges and knocks you back.
-- **T-Rex:** a boss that arrives every 5th round.
+- **T-Rex:** a boss that arrives every 5th round in Open field.
+- **Alpha Raptor:** the boss for every 5th round in Holdout.
 
 **Points:** +10 per hit (shots that do at least 10 damage), plus a bonus for each kill (+40 more for a headshot).
 
