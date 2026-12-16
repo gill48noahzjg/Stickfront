@@ -15,10 +15,11 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
 - **Two maps**
   - **Desert:** a sunset canyon with rock caves, watchtowers, stacked containers with a bridge, two underground bunkers and two trenches.
   - **Jungle:** giant trees with decks up high, a stepped stone temple with catacombs underneath, trenches and hidden bunkers.
-- **Three game types**
+- **Four game types**
   - **Conquest:** capture posts A, B and C and drain the other team's reinforcements.
   - **Deathmatch:** first team to the knockout target wins.
   - **Survival:** fight waves of red stickmen that grow every round.
+  - **Dino Rounds:** round-based dinosaur survival, inspired by Call of Duty Zombies. Details below.
 - **Setup screen:** choose the map, game type, team sizes (1–16 per side), difficulty, number of grenades, whether pickups and jetpacks are on, and a loadout of 2 weapons.
 - **11 weapons (pick 2):**
   - **Rifle, Repeater, Shotgun:** the basics.
@@ -50,3 +51,41 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
 | Jump / jetpack | JUMP button (hold it in the air) | Space (hold it in the air) |
 | Enter or exit a turret or tank | USE button | E |
 | Switch weapon | Tap a weapon at the top | 1 or 2, Q, or the mouse wheel |
+
+## Dino Rounds
+
+You start with a rifle and 500 points, and each round brings more dinosaurs.
+
+**Dinosaurs**
+- **Raptor:** fast, and leaps up at you.
+- **Spitter:** keeps its distance and spits acid that slows you down.
+- **Trike:** charges and knocks you back.
+- **T-Rex:** a boss that arrives every 5th round.
+
+**Points:** +10 per hit (shots that do at least 10 damage), plus a bonus for each kill (+40 more for a headshot).
+
+**What to spend points on**
+
+| Station | Cost | What it does |
+|---|---|---|
+| Weapon stands | 900–1500 | Repeater, Shotgun, Bouncer, Sniper (on a tower or tree deck) and Freeze Ray |
+| Mystery Crate | 950 | A random weapon, including ones you can't buy from a stand |
+| Tough Shell | 2500 | Double health |
+| Cool Core | 2000 | Weapons heat half as fast |
+| Double Shot | 2000 | Fire 35% faster |
+| Swift Feet | 2000 | Run 20% faster |
+| Second Wind | 1500 | Get back up once instead of going down |
+| Barricades | 750–1000 | Open the way into the underground bunker |
+| Upgrade Station | 5000 | Double damage and less heat for the weapon in your hand. It sits underground behind the barricades. |
+
+You lose all your perks when you go down.
+
+**Power-ups** sometimes drop from dinosaurs you knock out:
+- **Insta-Smash:** any hit knocks a dinosaur out.
+- **Double Points:** points count twice.
+- **Meteor Strike:** wipes out every dinosaur on the map.
+- **Cool Down:** resets weapon heat and stops overheating.
+- **Bonus Points:** extra points.
+
+If you go down, you come back next round as long as a teammate survives.
+
