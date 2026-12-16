@@ -1027,7 +1027,10 @@ function dinoAI(c,dt){const p=c.g.position,t_=DT[c.kind];c.think-=dt;c.atk-=dt;c
     const t=c.target;if(t){const q=t.g.position;c.sees=canSee({x:p.x,y:p.y+c.chestY+.3,z:p.z},chest(t));
       if(q.y<-.5&&p.y>-.3){let ex=null,ed=1e9;for(const e of EXITS){if(e.bar&&!e.bar.open)continue;const d=Math.hypot(e.x-p.x,e.z-p.z)+Math.hypot(e.x-q.x,e.z-q.z);if(d<ed){ed=d;ex=e}}const big=c.kind==='rex'||c.kind==='trike';c.goal=ex?(!big&&Math.hypot(ex.x-p.x,ex.z-p.z)<2.4?{x:ex.cx,z:ex.cz}:{x:ex.x,z:ex.z}):{x:q.x,z:q.z}}
       else c.goal={x:q.x,z:q.z};
-      if(bd>50){c.far+=.5;if(c.far>16){c.far=0;const [x,z]=edgePoint(32);p.set(x,floorAt(x,z,.3),z)}}else c.far=0}}
+      if(bd>50){c.far+=.5;if(c.far>16){c.far=0;const [x,z]=edgePoint(32);p.set(x,floorAt(x,z,.3),z)}}else c.far=0
+      const dd=Math.hypot(q.x-p.x,q.z-p.z)+Math.abs(q.y-p.y);
+      if(dd<(c.bestD??1e9)-1||dd<t_.reach+1.5||c.tearing||t_.spit&&c.sees&&dd<18){c.bestD=Math.min(dd,c.bestD??1e9);c.noProg=0}else c.noProg=(c.noProg||0)+.5;
+      if(c.noProg>12){c.noProg=0;c.bestD=1e9;const [x,z]=edgePoint(26);p.set(x,floorAt(x,z,.3),z);c.vy=0;c.goal=null}}}
   c.tearing=null;
   if(G.hold&&NAV){for(const e of ENTRIES){if(e.boards>0&&Math.abs(p.y-e.y)<1.2&&Math.hypot(e.out.x-p.x,e.out.z-p.z)<1.9){c.tearing=e;break}}
     if(!c.tearing&&c.chargeT<=0){const fg=flowGoal(p);if(fg)c.goal=fg}}
@@ -1051,7 +1054,8 @@ function dinoAI(c,dt){const p=c.g.position,t_=DT[c.kind];c.think-=dt;c.atk-=dt;c
   if(c.detour>0){c.detour-=dt;mx=c.dx;mz=c.dz}
   for(const o of chars){if(o===c||!o.dino||!o.alive)continue;const dx=p.x-o.g.position.x,dz=p.z-o.g.position.z,d=Math.hypot(dx,dz),r=(c.rad+o.rad)*.8;if(d<r&&d>.01){p.x+=dx/d*(r-d)*.5;p.z+=dz/d*(r-d)*.5}}
   const ox=p.x,oz=p.z,m=Math.hypot(mx,mz);if(m>0){p.x+=mx/m*spd*dt;p.z+=mz/m*spd*dt}
-  p.x+=c.vx*dt;p.z+=c.vz*dt;collide(p,ox,oz,c.rad*.8);if((c.kind==='rex'||c.kind==='trike')&&[[0,0],[c.rad,0],[-c.rad,0],[0,c.rad],[0,-c.rad]].some(([a,b])=>cellAt(p.x+a,p.z+b)?.open)){p.x=ox;p.z=oz}pushFromTanks(c);const air=physics(c,dt);
+  p.x+=c.vx*dt;p.z+=c.vz*dt;collide(p,ox,oz,c.rad*.8);const big=c.kind==='rex'||c.kind==='trike';if(big&&[[0,0],[c.rad,0],[-c.rad,0],[0,c.rad],[0,-c.rad]].some(([a,b])=>{const k=cellAt(p.x+a,p.z+b);return k&&k.open&&k.D>2})){p.x=ox;p.z=oz}pushFromTanks(c);const air=physics(c,dt);
+  if(big&&p.y<0){const k=cellAt(p.x,p.z);if(k&&k.D<=2){p.y=0;c.vy=0}}
   const moved=Math.hypot(p.x-c.prev.x,p.z-c.prev.z);c.prev.x=p.x;c.prev.z=p.z;
   if(m>0&&!air&&c.chargeT<=0&&moved<spd*dt*.3){c.stuck+=dt;if(c.stuck>.5){c.stuck=0;const a=Math.random()*6.3;c.dx=Math.cos(a);c.dz=Math.sin(a);c.detour=.8}}else c.stuck=0;
   c.g.rotation.y=c.yaw;const sp=moved/dt,k=Math.min(1,sp/4);c.phase+=dt*sp*(c.kind==='rex'?.55:c.kind==='trike'?1:1.25);const sw=Math.sin(c.phase)*.75*k;
@@ -1125,7 +1129,12 @@ function setDinoWorld(on){for(const g of dinoObjs)g.visible=on;for(const b of di
 function nearInter(){const p=player.g.position;let best=null,bd=1e9;for(const it of INTER){if(it.on&&!it.on())continue;const d=Math.hypot(it.x-p.x,it.z-p.z);if(d<it.r&&d<bd&&Math.abs(p.y-it.y)<1.7){bd=d;best=it}}return best}
 function tryBuy(it){const cost=it.cost();if(cost===null){toast(it.text(),0xcccccc);return}
   if(pts<cost){toast('Not enough points',0xff6a5a);tone('square',120,90,.25,.15);return}pts-=cost;it.act();tone('sine',880,880,.08,.2);setTimeout(()=>tone('sine',1320,1320,.12,.2),90)}
+const markMat=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');x.fillStyle='#ff3b2a';x.strokeStyle='#fff';x.lineWidth=5;x.beginPath();x.moveTo(32,60);x.lineTo(8,18);x.lineTo(56,18);x.closePath();x.fill();x.stroke();return new T.SpriteMaterial({map:new T.CanvasTexture(cv),depthTest:false,depthWrite:false,transparent:true})})();
 function dinoUpdate(dt){
+  {const live=chars.filter(c=>c.dino&&c.alive),show=toSpawn===0&&rexQueue===0&&live.length<=3;
+   for(const c of chars)if(c.dino&&!c.alive&&c.mark)c.mark.visible=false;
+   for(const c of live){if(show&&!c.mark){c.mark=new T.Sprite(markMat);c.mark.scale.set(1.1,1.1,1);c.mark.renderOrder=9;c.mark.position.y=(c.chestY||1.1)*2+1.2;c.g.add(c.mark)}if(c.mark)c.mark.visible=show}
+   if(show&&live.length&&!dinoUpdate.told){dinoUpdate.told=true;toast(live.length===1?'1 dinosaur left · follow the red marker':`${live.length} dinosaurs left · follow the red markers`,0xff6a5a)}if(!show)dinoUpdate.told=false}
   if(G.hold&&NAV){NAV.t-=dt;if(NAV.t<=0){NAV.t=.5;navField()}
     const e=player.alive&&!player.veh?nearEntry():null;
     if(e&&e.boards<e.max&&(keys.KeyE||tc.use)&&!chars.some(c=>c.dino&&c.alive&&Math.hypot(c.g.position.x-e.x,c.g.position.z-e.z)<1.5)){repT-=dt;if(repT<=0){repT=.6;e.boards++;updEntry(e);if(repPts<500){addPts(10);repPts+=10}tone('square',520,420,.06,.15)}}else repT=.3}
