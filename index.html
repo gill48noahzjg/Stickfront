@@ -150,7 +150,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ol-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .ol-tag{font:12px system-ui,sans-serif;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.12);color:#ddd;white-space:nowrap}
 .ol-tag.rd{background:#2e9e4f;color:#fff}.ol-tag.hs{background:#3d8bff;color:#fff}
-.ol-code{font:30px 'Russo One',system-ui,sans-serif;letter-spacing:.18em;color:#ffd23f;margin:2px 0}
+.ol-code{font:30px 'Russo One',system-ui,sans-serif;letter-spacing:.18em;color:#ffd23f;margin:2px 0;-webkit-user-select:text;user-select:text}
+.ol-codeRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ol-codeRow .big{font-size:16px;padding:8px 18px}
 .big.rdy{background:#2e9e4f;box-shadow:0 5px 0 #1d6b34}
 #hostBar{position:sticky;top:0;z-index:3;margin:8px auto 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#3a2a10;border:2px solid #ffd23f;border-radius:14px;padding:8px 12px;font:14px system-ui,sans-serif}
 #hostBar[hidden]{display:none}#hostBar b{font:15px 'Russo One',system-ui,sans-serif;font-weight:400;color:#ffd23f}#hostBar .big{font-size:16px;padding:8px 16px}
@@ -1528,11 +1529,15 @@ function showSetup(){$('online').hidden=true;$('end').hidden=true;$('setup').hid
 function hostNote(msg,lvl){NET.note=msg;NET.noteT=performance.now();if(state==='play'||state==='dead'){toast(msg,lvl===2?0x7dff8a:0x9fe6ff);return}
   if(lvl)tone('sine',lvl===2?660:880,lvl===2?1320:1100,.18,.16);if(lvl===2)setTimeout(()=>tone('sine',990,1760,.2,.14),160);
   const b=$('hostBar');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');NET.vkey='';onlineRender()}
+function copyCode(btn){const t=NET.code.toUpperCase(),done=ok=>{btn.textContent=ok?'Copied!':'Copy failed';tone('sine',900,1200,.08,ok?.12:0);setTimeout(()=>{btn.textContent='Copy'},1600)};
+  try{navigator.clipboard.writeText(t).then(()=>done(true),()=>done(fallbackCopy(t)))}catch(e){done(fallbackCopy(t))}}
+function fallbackCopy(t){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}}
 function lobbyCount(){const n=NET.players.length,r=NET.players.filter(p=>p.presence.rd).length;return {n,r}}
 function hostBarRender(){const b=$('hostBar');const show=NET.host&&state!=='play'&&state!=='dead'&&$('online').hidden&&over.style.display!=='none';b.hidden=!show;if(!show)return;
   const {n,r}=lobbyCount(),recent=NET.note&&performance.now()-NET.noteT<9000;
+  const cb=hh('button',{cls:'big alt',text:'Copy','aria-label':'Copy the game code'});cb.onclick=()=>copyCode(cb);
   b.replaceChildren(hh('div',null,hh('b',{text:`Hosting · code ${NET.code.toUpperCase()}`}),hh('div',{text:recent?NET.note:n?`${n} in your waiting room · ${r} ready`:'Waiting room is empty. Friends tap Online and join your game.'})),
-    hh('button',{cls:'big'+(n&&r===n?' rdy':''),text:n&&r===n?'Start battle':'Open lobby',on:()=>{if(n&&r===n)netStart();else showOnline()}}))}
+    hh('div',{cls:'ol-codeRow'},cb,hh('button',{cls:'big'+(n&&r===n?' rdy':''),text:n&&r===n?'Start battle':'Open lobby',on:()=>{if(n&&r===n)netStart();else showOnline()}})))}
 $('onl').onclick=()=>{initAudio();showOnline()};$('leave').onclick=()=>netLeave();
 const dot=t=>hh('span',{cls:'ol-dot',style:`background:${t==='r'?'#ff4136':'#3d8bff'}`});
 function segEl(opts,cur,fn){const d=hh('div',{cls:'seg'});for(const [v,l] of opts)d.append(hh('button',{'aria-pressed':String(v===cur),text:l,on:()=>fn(v)}));return d}
@@ -1563,7 +1568,7 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     const coop=netCoop(),dino=S.mode==='dino';
     el.append(hh('div',{cls:'head'},hh('h1',{text:'YOUR GAME'}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
     const pl=[[myName,coop?'b':NET.tm,1,'host'],...NET.players.map(p=>[String(p.presence.n).slice(0,16),coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])],{n:wn,r:wr}=lobbyCount();
-    el.append(hh('section',null,hh('h2',{text:'Game code'}),hh('div',{cls:'ol-code',text:NET.code.toUpperCase()}),hh('p',{cls:'ol-note',text:'Friends see your game under Join a game. If it doesn\'t show for them, they can type this code instead.'})));
+    el.append(hh('section',null,hh('h2',{text:'Game code'}),hh('div',{cls:'ol-codeRow'},hh('div',{cls:'ol-code',text:NET.code.toUpperCase()}),(()=>{const b=hh('button',{cls:'big alt',text:'Copy','aria-label':'Copy the game code'});b.onclick=()=>copyCode(b);return b})()),hh('p',{cls:'ol-note',text:'Friends see your game under Join a game. If it doesn\'t show for them, they can type this code instead.'})));
     if(NET.note&&performance.now()-NET.noteT<9000)el.append(hh('p',{cls:'ol-note ol-warn',text:NET.note}));
     el.append(hh('section',null,hh('h2',{text:`Waiting room · ${pl.length} player${pl.length===1?'':'s'}`+(wn?` · ${wr} of ${wn} ready`:'')}),...playerRows(pl),wn?null:hh('p',{cls:'ol-note',text:'Waiting for friends to join. They open this page, tap Online, and pick your game or type your code.'})));
     const ts=hh('section',null,hh('h2',{text:'Teams'}),hh('div',{cls:'row'},hh('label',{text:'Play as'}),segEl([[true,'Co-op'],[false,'Versus']],NET.coop,v=>{NET.coop=v;gp({});NET.lastAd='';netAd();onlineRender()})),
