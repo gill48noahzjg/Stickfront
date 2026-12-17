@@ -148,12 +148,20 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ol-note{font:13px/1.45 system-ui,sans-serif;color:#ffe2c4;margin:6px 0}
 .ol-warn{color:#ffd23f}
 .ol-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.ol-tag{font:12px system-ui,sans-serif;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.12);color:#ddd;white-space:nowrap}
+.ol-tag.rd{background:#2e9e4f;color:#fff}.ol-tag.hs{background:#3d8bff;color:#fff}
+.ol-code{font:30px 'Russo One',system-ui,sans-serif;letter-spacing:.18em;color:#ffd23f;margin:2px 0}
+.big.rdy{background:#2e9e4f;box-shadow:0 5px 0 #1d6b34}
+#hostBar{position:sticky;top:0;z-index:3;margin:8px auto 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#3a2a10;border:2px solid #ffd23f;border-radius:14px;padding:8px 12px;font:14px system-ui,sans-serif}
+#hostBar[hidden]{display:none}#hostBar b{font:15px 'Russo One',system-ui,sans-serif;font-weight:400;color:#ffd23f}#hostBar .big{font-size:16px;padding:8px 16px}
+#hostBar.flash{animation:hbf .9s 2}@keyframes hbf{50%{background:#7a5a10}}
 
 #res{font-size:clamp(40px,10vmin,64px);margin:0 0 4px}
 .tag{margin:0 auto 16px;max-width:52ch;color:#ffe2c4;font-family:system-ui,sans-serif;font-size:16px}
 #end .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 </style>
 <div id="over">
+ <div class="panel" id="hostBar" hidden></div>
  <div class="panel" id="setup">
   <div class="head"><h1>STICKFRONT</h1><div class="hb"><button class="big alt" id="onl">Online</button><button class="big" id="go">Deploy</button></div></div>
   <p class="scrollhint">Swipe up and down to see all the options</p>
@@ -182,7 +190,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <p class="tag" id="waitTxt" hidden></p>
   <div class="btns"><button class="big" id="again">Play again</button><button class="big alt" id="change">Change setup</button><button class="big alt" id="leave" hidden>Leave game</button></div>
  </div>
- <div class="panel" id="online" hidden></div>
+  <div class="panel" id="online" hidden></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1327,7 +1335,7 @@ let myName='';try{myName=localStorage.getItem('stickfront-name')||''}catch(e){}
 if(!myName)myName='Player '+(10+Math.random()*90|0);
 const NET={status:'wait',room:null,gr:null,unsub:null,on:false,host:false,cl:false,code:'',gid:0,st:'lobby',win:'',coop:true,coopNow:true,cfg:null,gview:null,tm:'b',
   px:new Map(),pup:new Map(),ev:[],evOut:0,evSeq:0,shots:[],shSeq:0,sendT:0,adT:0,chkT:1,lastSent:'',lastAd:'',players:[],ads:[],
-  myNid:0,myLife:0,myTpn:0,vi:null,vr:null,vrSeq:0,myPeer:'',names:{},hostName:'',hostTm:'b',hostSeen:0,msg:'',view:'',vkey:''};
+  myNid:0,myLife:0,myTpn:0,vi:null,vr:null,vrSeq:0,myPeer:'',names:{},hostName:'',hostTm:'b',hostSeen:0,msg:'',view:'',vkey:'',rd:false,seen:new Map(),allRd:false,note:'',noteT:0,joinT:0,codeIn:''};
 const netCoop=()=>NET.coop||S.mode==='survival';
 const netMyTeam=()=>(NET.host?NET.coopNow:NET.coop)?'b':NET.tm;
 const netPeerTeam=pr=>NET.coopNow?'b':pr.tm==='r'?'r':'b';
@@ -1348,29 +1356,33 @@ function netLobby(){if(!NET.room)return;const ads=[];
 async function netJoinRoom(){let g=null;try{g=await NET.room.join('sf-'+NET.code)}catch(e){g=null}
   NET.gr=g||NET.room;NET.unsub=NET.gr.onPeers(()=>netGame(),()=>{});NET.chkT=1;NET.hostSeen=performance.now()}
 async function netHost(){if(!NET.room||NET.on)return;NET.msg='';NET.code=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0');
-  Object.assign(NET,{on:true,host:true,cl:false,gid:0,st:'lobby',win:'',players:[],lastSent:'',lastAd:'',ev:[]});showOnline();
+  Object.assign(NET,{on:true,host:true,cl:false,gid:0,st:'lobby',win:'',players:[],lastSent:'',lastAd:'',ev:[],seen:new Map(),allRd:false,note:''});showOnline();
   await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm});NET.sendT=0;NET.adT=0;onlineRender()}
 async function netJoin(a){if(!NET.room||NET.on)return;NET.msg='';NET.code=a.c;
-  Object.assign(NET,{on:true,cl:true,host:false,gid:0,myLife:0,myNid:0,hostName:a.n,players:[],gview:null,st:'lobby',shots:[]});showOnline();
-  await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm});netGame();onlineRender()}
+  Object.assign(NET,{on:true,cl:true,host:false,gid:0,myLife:0,myNid:0,hostName:a.n,players:[],gview:null,st:'lobby',shots:[],rd:false,joinT:performance.now()});showOnline();
+  await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm,rd:0});netGame();onlineRender()}
 function netLeave(msg){const g=NET.gr;if(NET.unsub){try{NET.unsub()}catch(e){}NET.unsub=null}
-  if(g&&g!==NET.room)g.leave().catch(()=>{});else if(g)g.presence({gc:null,n:null,tm:null,g:null,s:null,ev:null,nm:null,pm:null,p:null,sh:null,j:null}).catch(()=>{});
+  if(g&&g!==NET.room)g.leave().catch(()=>{});else if(g)g.presence({gc:null,n:null,tm:null,g:null,s:null,ev:null,nm:null,pm:null,p:null,sh:null,j:null,rd:null}).catch(()=>{});
   if(NET.room&&NET.host)NET.room.presence({ad:null}).catch(()=>{});
   const inGame=state!=='menu';
   Object.assign(NET,{on:false,host:false,cl:false,gr:null,gid:0,code:'',players:[],lastSent:'',lastAd:'',myLife:0,myNid:0,msg:msg||'',st:'lobby'});
-  if(inGame)toMenu();setTeam(player,'b');player.name='You';netEndButtons();showOnline()}
+  NET.rd=false;NET.seen=new Map();NET.allRd=false;if(inGame)toMenu();setTeam(player,'b');player.name='You';netEndButtons();showOnline();hostBarRender()}
 function netGame(){const g=NET.gr;if(!g)return;const all=g.peers(),me=all.find(p=>p.sameTab);if(me)NET.myPeer=me.peer;
   const ps=all.filter(p=>!p.sameTab&&p.kind!=='agent'&&p.presence&&p.presence.gc===NET.code&&typeof p.presence.n==='string');
   if(NET.host){NET.players=ps.filter(p=>!p.presence.g);
     for(const p of NET.players)netFromClient(p);
-    for(const [peer,c] of NET.pup)if(!NET.players.some(p=>p.peer===peer)){netDropChar(c);NET.pup.delete(peer);if(state==='play'||state==='dead')toast(`${c.name} left`,0xcccccc)}}
+    for(const [peer,c] of NET.pup)if(!NET.players.some(p=>p.peer===peer)){netDropChar(c);NET.pup.delete(peer);if(state==='play'||state==='dead')toast(`${c.name} left`,0xcccccc)}
+    const cur=new Map(NET.players.map(p=>[p.peer,{n:String(p.presence.n).slice(0,16),rd:!!p.presence.rd}])),lobby=NET.st!=='play';
+    for(const [peer,v] of cur){const o=NET.seen.get(peer);if(!o)hostNote(`${v.n} joined your game`,1);else if(lobby&&v.rd&&!o.rd)hostNote(`${v.n} is ready`,1);else if(lobby&&!v.rd&&o.rd)hostNote(`${v.n} is not ready`)}
+    for(const [peer,o] of NET.seen)if(!cur.has(peer)&&lobby)hostNote(`${o.n} left your game`);
+    NET.seen=cur;const all=cur.size>0&&[...cur.values()].every(v=>v.rd);if(lobby&&all&&!NET.allRd)hostNote(cur.size===1?'Your friend is ready. Press Start battle!':'Everyone is ready. Press Start battle!',2);NET.allRd=all;hostBarRender()}
   else{const h=ps.find(p=>p.presence.g&&typeof p.presence.g==='object');NET.players=ps.filter(p=>!p.presence.g);
     if(h){NET.hostSeen=performance.now();NET.hostTm=h.presence.tm==='r'?'r':'b';netFromHost(h.presence)}}
   if(!$('online').hidden)onlineRender()}
 
 // ---- host side ----
 function netStart(){if(!NET.host)return;if(S.mode==='dino'){showOnline();return}
-  NET.cfg=spCfg();NET.coopNow=netCoop();NET.gid=1+Date.now()%2000000000;NET.st='play';NET.win='';NET.ev=[];NET.pup.clear();
+  NET.allRd=false;for(const v of NET.seen.values())v.rd=false;NET.cfg=spCfg();NET.coopNow=netCoop();NET.gid=1+Date.now()%2000000000;NET.st='play';NET.win='';NET.ev=[];NET.pup.clear();
   deploy(NET.cfg);NET.sendT=0;netAd()}
 function netOver(w){NET.st='over';NET.win=w||'';NET.sendT=0;netAd()}
 function netFromClient(p){const pr=p.presence;if(NET.st!=='play'||(state!=='play'&&state!=='dead'))return;
@@ -1417,7 +1429,7 @@ function netFromHost(pr){const g=pr.g;NET.hostName=String(g.hn||'Host').slice(0,
   if(g.st==='play'||g.st==='over'){
     if(g.id!==NET.gid){if(g.st!=='play')return;const cfg=netCfgSafe(g);if(!cfg)return;
       NET.gid=g.id;NET.myLife=0;NET.myNid=0;NET.shots=[];NET.evSeq=ev.reduce((m,e)=>Math.max(m,Array.isArray(e)?num(e[0]):0),0);
-      $('online').hidden=true;$('end').hidden=true;deploy(cfg);gp({j:NET.gid});return}
+      $('online').hidden=true;$('end').hidden=true;NET.rd=false;deploy(cfg);gp({j:NET.gid,rd:0});return}
     netEvents(ev);
     if(pr.s&&typeof pr.s==='object'&&(state==='play'||state==='dead'))netApply(pr.s);
     if(g.st==='over'&&(state==='play'||state==='dead'))finish(g.w);
@@ -1496,8 +1508,9 @@ function netDriveRemote(c,dt){const v=c.veh,q=c.vi;if(now-c.lastHit>4)c.hp=Math.
   if(v.type==='turret'){v.yaw=yw;v.pitch=clamp(pt,-.45,.6)}else{driveTank(v,clamp(num(q[0])/100,-1,1),clamp(num(q[1])/100,-1,1),dt);v.tyaw=yw;v.pitch=clamp(pt+.06,-.2,.5)}
   if(q[4]){const d=V(num(q[5]),num(q[6]),num(q[7]));if(d.lengthSq()>.25)vehShoot(v,c,d.normalize())}}
 function netTick(dt){if(!NET.on||!NET.gr)return;NET.sendT-=dt;NET.adT-=dt;const playing=state==='play'||state==='dead';
-  if(NET.host){if(NET.sendT<=0){NET.sendT=playing?1/15:.4;netSend()}if(NET.adT<=0){NET.adT=2;netAd()}}
-  else{if(playing&&NET.gid&&NET.sendT<=0){NET.sendT=1/15;netSendClient()}
+  if(NET.host){if(NET.sendT<=0){NET.sendT=playing?1/15:.4;netSend()}if(NET.adT<=0){NET.adT=2;netAd();hostBarRender()}}
+  else{if(!NET.gview){NET.cT=(NET.cT||0)-dt;if(NET.cT<=0){NET.cT=1;onlineRender()}}
+    if(playing&&NET.gid&&NET.sendT<=0){NET.sendT=1/15;netSendClient()}
     if(playing&&NET.gid&&performance.now()-(NET.hostUpd||0)>2500)msgEl.textContent=`Waiting for ${NET.hostName||'the host'}…`;
     NET.chkT-=dt;if(NET.chkT<=0){NET.chkT=1;if(NET.gr.peers().some(p=>!p.sameTab&&p.presence&&p.presence.g&&p.presence.gc===NET.code))NET.hostSeen=performance.now();
       else if(performance.now()-NET.hostSeen>8000)netLeave(`${NET.hostName||'The host'} left, so the game ended.`)}}}
@@ -1506,23 +1519,31 @@ function finish(w){const me=player.team;if(w!=='b'&&w!=='r'){const n=Math.max(0,
   if(G.mode==='conquest')endGame(tt,`The ${o==='r'?'red':'blue'} army ran out of reinforcements.`,w);
   else endGame(tt,`${w==='b'?'Blue':'Red'} reached ${G.kills} knockouts first, ${score[w]} to ${score[o]}.`,w)}
 function netEndButtons(){$('again').hidden=NET.cl;$('change').hidden=NET.cl;$('leave').hidden=!NET.on;$('waitTxt').hidden=!NET.cl;
-  $('waitTxt').textContent=`Waiting for ${NET.hostName||'the host'} to start the next battle…`;$('change').textContent=NET.host?'Back to lobby':'Change setup'}
+  $('waitTxt').textContent=`Waiting for ${NET.hostName||'the host'} to start the next battle…`;$('change').textContent=NET.host?'Back to lobby':'Change setup';hostBarRender()}
 
 // ---- online screen ----
 function hh(t,p,...k){const e=document.createElement(t);if(p)for(const [a,v] of Object.entries(p)){if(a==='on')e.onclick=v;else if(a==='text')e.textContent=v;else if(a==='cls')e.className=v;else if(typeof v==='boolean')e[a]=v;else e.setAttribute(a,v)}
   for(const c of k)if(c!=null&&c!==false)e.append(c);return e}
-function showOnline(){$('setup').hidden=true;$('end').hidden=true;$('online').hidden=false;over.style.display='block';over.scrollTop=0;NET.vkey='';onlineRender()}
-function showSetup(){$('online').hidden=true;$('end').hidden=true;$('setup').hidden=false;renderSetup()}
+function showOnline(){$('setup').hidden=true;$('end').hidden=true;$('online').hidden=false;over.style.display='block';over.scrollTop=0;NET.vkey='';onlineRender();hostBarRender()}
+function showSetup(){$('online').hidden=true;$('end').hidden=true;$('setup').hidden=false;renderSetup();hostBarRender()}
+function hostNote(msg,lvl){NET.note=msg;NET.noteT=performance.now();if(state==='play'||state==='dead'){toast(msg,lvl===2?0x7dff8a:0x9fe6ff);return}
+  if(lvl)tone('sine',lvl===2?660:880,lvl===2?1320:1100,.18,.16);if(lvl===2)setTimeout(()=>tone('sine',990,1760,.2,.14),160);
+  const b=$('hostBar');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');NET.vkey='';onlineRender()}
+function lobbyCount(){const n=NET.players.length,r=NET.players.filter(p=>p.presence.rd).length;return {n,r}}
+function hostBarRender(){const b=$('hostBar');const show=NET.host&&state!=='play'&&state!=='dead'&&$('online').hidden&&over.style.display!=='none';b.hidden=!show;if(!show)return;
+  const {n,r}=lobbyCount(),recent=NET.note&&performance.now()-NET.noteT<9000;
+  b.replaceChildren(hh('div',null,hh('b',{text:`Hosting · code ${NET.code.toUpperCase()}`}),hh('div',{text:recent?NET.note:n?`${n} in your waiting room · ${r} ready`:'Waiting room is empty. Friends tap Online and join your game.'})),
+    hh('button',{cls:'big'+(n&&r===n?' rdy':''),text:n&&r===n?'Start battle':'Open lobby',on:()=>{if(n&&r===n)netStart();else showOnline()}}))}
 $('onl').onclick=()=>{initAudio();showOnline()};$('leave').onclick=()=>netLeave();
 const dot=t=>hh('span',{cls:'ol-dot',style:`background:${t==='r'?'#ff4136':'#3d8bff'}`});
 function segEl(opts,cur,fn){const d=hh('div',{cls:'seg'});for(const [v,l] of opts)d.append(hh('button',{'aria-pressed':String(v===cur),text:l,on:()=>fn(v)}));return d}
-function playerRows(list){return list.map(([n,t,you])=>hh('div',{cls:'ol-row'},hh('span',null,dot(t),hh('b',{text:n}),you?' (you)':'')))}
+function playerRows(list){return list.map(([n,t,you,rd])=>hh('div',{cls:'ol-row'},hh('span',null,dot(t),hh('b',{text:n}),you?' (you)':''),rd==='host'?hh('span',{cls:'ol-tag hs',text:'Host'}):rd?hh('span',{cls:'ol-tag rd',text:'Ready'}):hh('span',{cls:'ol-tag',text:'Not ready'})))}
 function onlineRender(){const el=$('online');if(el.hidden)return;
   const view=!NET.on?'b':NET.host?'h':'g';
-  const key=JSON.stringify([view,NET.status,NET.ads,NET.msg,NET.tm,NET.coop,NET.st,NET.hostName,S.mode,S.map,S.blue,S.red,S.diff,S.load,NET.players.map(p=>[p.presence.n,p.presence.tm])]);
+  const key=JSON.stringify([view,NET.status,NET.ads,NET.msg,NET.tm,NET.coop,NET.st,NET.hostName,S.mode,S.map,S.blue,S.red,S.diff,S.load,NET.players.map(p=>[p.presence.n,p.presence.tm,!!p.presence.rd]),NET.rd,NET.note,!NET.gview&&NET.cl&&performance.now()-NET.joinT>8000]);
   if(view==='b'&&NET.view==='b'&&key===NET.vkey)return;if(key===NET.vkey)return;
   const keepName=view==='b'&&NET.view==='b'&&$('olName');NET.view=view;NET.vkey=key;
-  if(keepName){$('olGames').replaceChildren(...gamesList());$('olHost').disabled=NET.status!=='ok';$('olStatus').textContent=statusText();return}
+  if(keepName){$('olGames').replaceChildren(...gamesList());$('olHost').disabled=NET.status!=='ok';$('olStatus').textContent=statusText();$('olCodeBtn').disabled=NET.status!=='ok';return}
   el.replaceChildren();
   const T_=t=>t==='r'?'Red':'Blue',modeL=m=>(MODES.find(x=>x.v===m)||{}).l||m,teamPick=()=>hh('div',{cls:'row'},hh('label',{text:'Your team'}),segEl([['b','Blue'],['r','Red']],NET.tm,v=>{NET.tm=v;gp({tm:v});onlineRender()}));
   if(view==='b'){
@@ -1534,25 +1555,34 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     el.append(hh('section',null,hh('h2',{text:'Host a game'}),hh('p',{cls:'ol-note',text:'Your friends join from their own phones or computers. The battle uses the map, game type, team sizes and difficulty from the setup screen, and bots fill any empty spots. Keep this screen open while you host: if you leave or lock your phone, the game pauses for everyone.'}),
       hh('button',{cls:'big',id:'olHost',text:'Host a game',disabled:NET.status!=='ok',on:()=>netHost()})));
     el.append(hh('section',null,hh('h2',{text:'Join a game'}),hh('div',{id:'olGames'},...gamesList()),hh('p',{cls:'ol-note',id:'olStatus',text:statusText()})));
+    const ci=hh('input',{id:'olCode',maxlength:'8',value:NET.codeIn,placeholder:'e.g. K3P9Q','aria-label':'Game code',autocomplete:'off',autocapitalize:'characters'});ci.oninput=()=>{NET.codeIn=ci.value};
+    const tryCode=()=>{const c=ci.value.trim().toLowerCase();if(!/^[a-z0-9]{3,8}$/.test(c)){NET.msg='That code doesn\'t look right. Codes are 5 letters and numbers.';NET.vkey='';onlineRender();return}NET.codeIn='';netJoin({c,n:'the host'})};
+    ci.onkeydown=e=>{if(e.key==='Enter')tryCode()};
+    el.append(hh('section',null,hh('h2',{text:'Join with a code'}),hh('p',{cls:'ol-note',text:'If your friend\'s game isn\'t in the list above, type the code shown on their lobby screen.'}),hh('div',{cls:'row'},ci,hh('button',{cls:'big',id:'olCodeBtn',text:'Join',disabled:NET.status!=='ok',on:tryCode}))));
     el.append(hh('p',{cls:'help',text:'To play together, share this page with your friends from the Share button. Each friend opens it on their own device, taps Online, and joins your game.'}));
   }else if(view==='h'){
     const coop=netCoop(),dino=S.mode==='dino';
     el.append(hh('div',{cls:'head'},hh('h1',{text:'YOUR GAME'}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
-    const pl=[[myName,coop?'b':NET.tm,1],...NET.players.map(p=>[String(p.presence.n).slice(0,16),coop?'b':p.presence.tm==='r'?'r':'b',0])];
-    el.append(hh('section',null,hh('h2',{text:`Players · ${pl.length}`}),...playerRows(pl),NET.players.length?null:hh('p',{cls:'ol-note',text:'Waiting for friends to join. They tap Online on this page and pick your game.'})));
+    const pl=[[myName,coop?'b':NET.tm,1,'host'],...NET.players.map(p=>[String(p.presence.n).slice(0,16),coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])],{n:wn,r:wr}=lobbyCount();
+    el.append(hh('section',null,hh('h2',{text:'Game code'}),hh('div',{cls:'ol-code',text:NET.code.toUpperCase()}),hh('p',{cls:'ol-note',text:'Friends see your game under Join a game. If it doesn\'t show for them, they can type this code instead.'})));
+    if(NET.note&&performance.now()-NET.noteT<9000)el.append(hh('p',{cls:'ol-note ol-warn',text:NET.note}));
+    el.append(hh('section',null,hh('h2',{text:`Waiting room · ${pl.length} player${pl.length===1?'':'s'}`+(wn?` · ${wr} of ${wn} ready`:'')}),...playerRows(pl),wn?null:hh('p',{cls:'ol-note',text:'Waiting for friends to join. They open this page, tap Online, and pick your game or type your code.'})));
     const ts=hh('section',null,hh('h2',{text:'Teams'}),hh('div',{cls:'row'},hh('label',{text:'Play as'}),segEl([[true,'Co-op'],[false,'Versus']],NET.coop,v=>{NET.coop=v;gp({});NET.lastAd='';netAd();onlineRender()})),
       hh('p',{cls:'desc',text:coop?'Everyone is on the blue team, fighting red bots together.':'Players pick blue or red and fight each other. Bots fill both teams.'}));
     if(S.mode==='survival'&&!NET.coop)ts.append(hh('p',{cls:'ol-note ol-warn',text:'Survival is always co-op, so everyone will be on blue.'}));
     if(!coop)ts.append(teamPick());el.append(ts);
     el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:`${modeL(S.mode)} on ${MAPS[S.map].name} · ${DIFF[S.diff].name} bots · Blue team ${S.blue}`+(S.mode==='survival'?'':` · Red team ${S.red}`)+'. Team sizes include players.'}),
       dino?hh('p',{cls:'ol-note ol-warn',text:'Dino Rounds is single-player for now. Pick Conquest, Deathmatch or Survival in the settings.'}):null,hh('button',{cls:'big alt',text:'Change settings',on:showSetup})));
-    el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big',text:'Start battle',disabled:dino,on:()=>netStart()})));
+    el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(wn&&wr===wn?' rdy':''),text:wn&&wr===wn?'Start battle · everyone ready':'Start battle',disabled:dino,on:()=>netStart()})),wn&&wr<wn?hh('p',{cls:'ol-note',text:`${wn-wr} player${wn-wr===1?' is':'s are'} not ready yet. You can still start, and they'll be pulled into the battle.`}):null);
   }else{
     const g=NET.gview;
     el.append(hh('div',{cls:'head'},hh('h1',{text:`${NET.hostName||'Host'}'s game`.toUpperCase()}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
+    const lost=!g&&performance.now()-NET.joinT>8000;
+    if(lost)el.append(hh('p',{cls:'ol-note ol-warn',text:'No game found yet with that code. Check the code, and make sure your friend is hosting and still has Stickfront open.'}));
     el.append(hh('p',{cls:'ol-note',text:!g?'Connecting to the host…':g.st==='play'?'Joining the battle…':`Waiting for ${NET.hostName} to start the battle.`+(g.mode?` ${modeL(g.mode)} on ${(MAPS[g.map]||{name:''}).name} · ${g.coop?'Co-op':'Versus'}.`:'')}));
-    const pl=[[NET.hostName||'Host',NET.coop?'b':NET.hostTm,0],[myName,NET.coop?'b':NET.tm,1],...NET.players.map(p=>[String(p.presence.n).slice(0,16),NET.coop?'b':p.presence.tm==='r'?'r':'b',0])];
-    el.append(hh('section',null,hh('h2',{text:`Players · ${pl.length}`}),...playerRows(pl)));
+    const pl=[[NET.hostName||'Host',NET.coop?'b':NET.hostTm,0,'host'],[myName,NET.coop?'b':NET.tm,1,NET.rd],...NET.players.map(p=>[String(p.presence.n).slice(0,16),NET.coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])];
+    if(g&&g.st!=='play')el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(NET.rd?' rdy':''),text:NET.rd?'Ready ✓ · tap to undo':'I\'m ready',on:()=>{NET.rd=!NET.rd;gp({rd:NET.rd?1:0});NET.vkey='';onlineRender()}})),hh('p',{cls:'ol-note',text:NET.rd?`${NET.hostName||'The host'} can see you're ready.`:'Pick your loadout below, then tap I\'m ready so the host knows to start.'}));
+    el.append(hh('section',null,hh('h2',{text:`Waiting room · ${pl.length}`}),...playerRows(pl)));
     if(!NET.coop)el.append(hh('section',null,hh('h2',{text:'Teams'}),teamPick()));
     const ld=hh('div',{cls:'seg'});W.forEach((w,i)=>ld.append(hh('button',{'aria-pressed':String(S.load.includes(i)),text:w.name,on:()=>{const k=S.load.indexOf(i);if(k>=0){if(S.load.length>1)S.load.splice(k,1)}else{S.load.push(i);if(S.load.length>2)S.load.shift()}save();onlineRender()}})));
     el.append(hh('section',null,hh('h2',{text:'Loadout · pick 2'}),ld));
