@@ -1352,9 +1352,8 @@ function netDropChar(c){if(c.veh)exitVeh(c);scene.remove(c.g);const i=chars.inde
 function netLobby(){if(!NET.room)return;const ads=[];
   for(const p of NET.room.peers()){const a=p.presence&&p.presence.ad;if(p.sameTab||!a||typeof a!=='object'||typeof a.c!=='string'||!/^[a-z0-9]{3,8}$/.test(a.c))continue;
     ads.push({peer:p.peer,c:a.c,n:String(a.n||'Someone').slice(0,20),m:String(a.m||'').slice(0,20),mp:String(a.mp||'').slice(0,20),k:num(a.k)|0,st:String(a.st||''),v:String(a.v||'').slice(0,10)})}
-  NET.ads=ads;if(!NET.on&&!$('online').hidden)onlineRender()}
-async function netJoinRoom(){let g=null;try{g=await NET.room.join('sf-'+NET.code)}catch(e){g=null}
-  NET.gr=g||NET.room;NET.unsub=NET.gr.onPeers(()=>netGame(),()=>{});NET.chkT=1;NET.hostSeen=performance.now()}
+  NET.ads=ads;if(!NET.on&&!$('online').hidden){if($('olStatus'))$('olStatus').textContent=statusText();onlineRender()}}
+async function netJoinRoom(){NET.gr=NET.room;let u=null;try{u=NET.gr.onPeers(()=>netGame(),()=>{})}catch(e){}NET.unsub=typeof u==='function'?u:null;NET.chkT=1;NET.hostSeen=performance.now()}
 async function netHost(){if(!NET.room||NET.on)return;NET.msg='';NET.code=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0');
   Object.assign(NET,{on:true,host:true,cl:false,gid:0,st:'lobby',win:'',players:[],lastSent:'',lastAd:'',ev:[],seen:new Map(),allRd:false,note:''});showOnline();
   await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm});NET.sendT=0;NET.adT=0;onlineRender()}
@@ -1578,7 +1577,7 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     const g=NET.gview;
     el.append(hh('div',{cls:'head'},hh('h1',{text:`${NET.hostName||'Host'}'s game`.toUpperCase()}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
     const lost=!g&&performance.now()-NET.joinT>8000;
-    if(lost)el.append(hh('p',{cls:'ol-note ol-warn',text:'No game found yet with that code. Check the code, and make sure your friend is hosting and still has Stickfront open.'}));
+    if(lost){const k=othersHere();el.append(hh('p',{cls:'ol-note ol-warn',text:k?`No game found with code ${NET.code.toUpperCase()}. ${k} other ${k===1?'person has':'people have'} Stickfront open, so check the code matches the one on the host's lobby screen.`:`No game found with code ${NET.code.toUpperCase()}, and nobody else has Stickfront open right now. The host must open this same page, signed in, with it shared to you.`}))}
     el.append(hh('p',{cls:'ol-note',text:!g?'Connecting to the host…':g.st==='play'?'Joining the battle…':`Waiting for ${NET.hostName} to start the battle.`+(g.mode?` ${modeL(g.mode)} on ${(MAPS[g.map]||{name:''}).name} · ${g.coop?'Co-op':'Versus'}.`:'')}));
     const pl=[[NET.hostName||'Host',NET.coop?'b':NET.hostTm,0,'host'],[myName,NET.coop?'b':NET.tm,1,NET.rd],...NET.players.map(p=>[String(p.presence.n).slice(0,16),NET.coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])];
     if(g&&g.st!=='play')el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(NET.rd?' rdy':''),text:NET.rd?'Ready ✓ · tap to undo':'I\'m ready',on:()=>{NET.rd=!NET.rd;gp({rd:NET.rd?1:0});NET.vkey='';onlineRender()}})),hh('p',{cls:'ol-note',text:NET.rd?`${NET.hostName||'The host'} can see you're ready.`:'Pick your loadout below, then tap I\'m ready so the host knows to start.'}));
@@ -1587,7 +1586,8 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     const ld=hh('div',{cls:'seg'});W.forEach((w,i)=>ld.append(hh('button',{'aria-pressed':String(S.load.includes(i)),text:w.name,on:()=>{const k=S.load.indexOf(i);if(k>=0){if(S.load.length>1)S.load.splice(k,1)}else{S.load.push(i);if(S.load.length>2)S.load.shift()}save();onlineRender()}})));
     el.append(hh('section',null,hh('h2',{text:'Loadout · pick 2'}),ld));
   }}
-function statusText(){return NET.status==='wait'?'Connecting…':NET.status==='off'?'Online play isn\'t available here. Open Stickfront from its claude.ai link while signed in to play with friends.':''}
+function othersHere(){try{return NET.room?NET.room.peers().filter(p=>!p.sameTab&&p.kind!=='agent').length:0}catch(e){return 0}}
+function statusText(){if(NET.status==='wait')return 'Connecting…';if(NET.status==='off')return 'Online play isn\'t available here. Open Stickfront from its claude.ai link while signed in to play with friends.';const k=othersHere();return k?`${k} other ${k===1?'person has':'people have'} Stickfront open right now.`:'Nobody else has Stickfront open right now. Your friend needs to open this same page (shared with them from the Share button) while signed in.'}
 function gamesList(){if(NET.status!=='ok')return [];if(!NET.ads.length)return [hh('p',{cls:'ol-note',text:'No games yet. Ask a friend to host one, or host your own.'})];
   return NET.ads.map(a=>hh('div',{cls:'ol-row'},hh('div',null,hh('b',{text:`${a.n}'s game`}),hh('div',{cls:'ol-note',text:[a.m,a.mp,a.v,`${a.k} player${a.k===1?'':'s'}`,a.st==='play'?'battle on':a.st==='over'?'between battles':''].filter(Boolean).join(' · ')})),
     hh('button',{cls:'big',text:'Join',on:()=>netJoin(a)})))}
