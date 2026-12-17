@@ -47,7 +47,7 @@ Play with friends on different phones and computers at the same time. Tap **Onli
 - **Join a game:** open games show up on the Online screen. Pick your team (in Versus) and your 2 weapons while you wait.
 - Online works for Conquest, Deathmatch and Survival (Survival is always co-op). Dino Rounds is single-player only.
 - The host's device runs the battle, so the host needs to keep the game open. If the host's screen locks, the battle pauses for everyone, and if the host leaves, the game ends.
-- Only the host can use turrets and hover tanks for now.
+- Everyone can use turrets and their own team's hover tank. For friends, the vehicle responds a moment after their input, because the host's device moves it.
 - Online play needs the claude.ai version of the page, with each friend signed in and the page shared with them.
 
 ## Controls

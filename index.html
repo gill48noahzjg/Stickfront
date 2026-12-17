@@ -136,6 +136,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .help{font:12px/1.5 system-ui,sans-serif;opacity:.7;margin:10px 0 0;text-align:center}
 #end{text-align:center;padding-top:12vh}
 .hb{display:flex;gap:8px;align-items:center}.hb .big{padding:11px 18px}
+.hb .big{white-space:nowrap}
+@media(max-width:560px){.head{flex-wrap:wrap;row-gap:8px}.head h1{flex:1 1 100%}.hb{flex:1 1 100%}.hb .big{flex:1;padding:10px 12px;font-size:18px}#online .head h1{flex:1 1 0;font-size:clamp(22px,7vw,34px)}#online .head .big{flex:none}}
 .big:disabled{opacity:.45;cursor:default}
 #online section{margin:0 0 12px}
 .ol-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.07);margin:6px 0;font:14px system-ui,sans-serif}
@@ -633,15 +635,16 @@ function placeVeh(v){if(v.type==='tank'){v.g.position.set(v.p.x,v.p.y+.55+Math.s
 function tankAt(p,team){for(const v of vehicles){if(v.type!=='tank'||v.dead||v.off||v.team===team)continue;const dx=p.x-v.p.x,dz=p.z-v.p.z,cy=Math.cos(v.yaw),sy=Math.sin(v.yaw);
   if(Math.abs(dx*cy-dz*sy)<1.6&&Math.abs(dx*sy+dz*cy)<2.6&&p.y>v.p.y&&p.y<v.p.y+2.3)return v}return null}
 function entryOf(v){return v.type==='tank'?v.p:{x:v.p.x-Math.sin(v.yaw)*1.25,z:v.p.z-Math.cos(v.yaw)*1.25}}
-function nearVeh(){if(NET.cl)return null;const p=player.g.position;let best=null,bd=9;for(const v of vehicles){if(v.rider||v.dead||v.off||v.type==='tank'&&v.team!==player.team)continue;const e=entryOf(v),d=Math.hypot(e.x-p.x,e.z-p.z)-(v.type==='tank'?1.8:0);if(d<1.6&&d<bd&&Math.abs(p.y-v.p.y)<1.2){bd=d;best=v}}return best}
+function nearVeh(){const p=player.g.position;let best=null,bd=9;for(const v of vehicles){if(v.rider||v.rnid||v.dead||v.off||v.type==='tank'&&v.team!==player.team)continue;const e=entryOf(v),d=Math.hypot(e.x-p.x,e.z-p.z)-(v.type==='tank'?1.8:0);if(d<1.6&&d<bd&&Math.abs(p.y-v.p.y)<1.2){bd=d;best=v}}return best}
 function enterVeh(c,v){c.veh=v;v.rider=c;c.thrust=false;c.vx=c.vz=c.vy=0;c.vehT=25+Math.random()*25;if(v.type==='tank')c.g.visible=false;if(v.type==='turret'&&!c.isPlayer)v.yaw=c.yaw;
   if(c.isPlayer){setAim(false);if(v.type==='turret'){yaw=v.yaw}tone('square',300,500,.12,.12);toast(v.type==='tank'?'Hover tank · E or USE to get out':'Turret · E or USE to get out',0x9fe6ff)}}
 function exitVeh(c){const v=c.veh;if(!v)return;v.rider=null;c.veh=null;c.vehT=0;const p=c.g.position;
   if(v.type==='tank'){const sx=Math.cos(v.yaw),sz=-Math.sin(v.yaw);p.set(v.p.x+sx*2.8,0,v.p.z+sz*2.8);p.y=floorAt(p.x,p.z,v.p.y+.3);collide(p);c.g.visible=true}
-  else{const e=entryOf(v);p.set(e.x,0,e.z)}c.vy=0}
+  else{const e=entryOf(v);p.set(e.x,0,e.z)}c.vy=0;if(c.remote){c.tpn=(c.tpn|0)+1;c.tx=p.x;c.ty=p.y;c.tz=p.z}}
 function damageVeh(v,d,by){if(NET.cl)return;if(v.type!=='tank'||v.dead||(by&&by.team===v.team))return;v.hp-=d;
   if(v.rider&&v.rider.isPlayer){vig=Math.min(1,vig+.15);shake=Math.max(shake,.08)}
   if(by&&by.isPlayer){hitT=.22;$('hitp').setAttribute('stroke','#9fe6ff');tone('square',900,600,.05,.12)}
+  if(by&&by.remote)netEv(['h',by.nid,0,v.hp<=0?1:0]);
   if(v.rider&&!v.rider.isPlayer&&by&&by.alive)v.rider.target=by;
   if(v.hp<=0){v.dead=22;v.g.visible=false;const p=new T.Vector3(v.p.x,v.p.y+1,v.p.z);
     const m=new T.Mesh(expGeo,new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.95,depthWrite:false}));m.position.copy(p);scene.add(m);fx.push({m,t:0,s:2});
@@ -652,7 +655,7 @@ function vehShoot(v,c,dir,botMul=1){if(v.cd>0||v.hot)return;v.sc=((v.sc|0)+1)&25
   v.heat+=w.heat;if(v.heat>=1){v.heat=1;v.hot=true;if(c.isPlayer)tone('sawtooth',400,80,.4,.15)}
   v.g.updateMatrixWorld(true);let from;
   if(v.type==='turret'){v.alt^=1;from=v.head.localToWorld(new T.Vector3(v.alt?.2:-.2,.05,1.75))}else from=v.gunp.localToWorld(new T.Vector3(0,0,2.6));
-  const dm=w.dmg*(c.isPlayer?1:.45)*(c.dmgT>0?1.5:1);fire(c,from,dir,w,dm);flash(from,c.team,w);
+  const dm=w.dmg*(c.isPlayer||c.remote?1:.45)*(c.dmgT>0?1.5:1);fire(c,from,dir,w,dm);flash(from,c.team,w);
   const d=c.isPlayer?0:cam.position.distanceTo(from),vol=c.isPlayer?1:.9/(1+d*.1);
   if(v.type==='turret')tone('sawtooth',700,140,.14,.22*vol);else{tone('sawtooth',160,40,.5,.35*vol);tone('sine',80,30,.5,.3*vol);if(c.isPlayer)shake=Math.max(shake,.18)}}
 function driveTank(v,mx,mz,dt,spd=9){const m=Math.hypot(mx,mz);if(!(m>=.08))return 0;
@@ -900,8 +903,9 @@ function playerUpdate(dt){
   if(!isTouch)aiming=aimHold;
   if(keys.ArrowLeft)yaw+=dt*2.2*sens();if(keys.ArrowRight)yaw-=dt*2.2*sens();if(keys.ArrowUp)pitch=clamp(pitch+dt*1.5*sens(),-.85,.75);if(keys.ArrowDown)pitch=clamp(pitch-dt*1.5*sens(),-.85,.75);
   if(useReq&&G.mode==='dino'&&!c.veh){const it=nearInter();if(it){useReq=false;tryBuy(it);return}}
+  if(useReq&&NET.cl){useReq=false;const v=c.veh?null:nearVeh();if(c.veh||v){netVehReq(c.veh?-1:vehicles.indexOf(v));if(c.veh)return}}
   if(useReq){useReq=false;if(c.veh){exitVeh(c);return}const v=nearVeh();if(v){enterVeh(c,v);return}}
-  if(c.veh){vehPlayer(dt);return}
+  if(c.veh){if(NET.cl)netVehClient(dt);else vehPlayer(dt);return}
   const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=-Math.cos(yaw),rz=Math.sin(yaw);
   let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-tc.my,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+tc.mx;
   const m=Math.hypot(f,s);if(m>1){f/=m;s/=m}
@@ -1256,7 +1260,7 @@ function renderSetup(){
   $('rowDred').style.display=S.mode==='dino'?'flex':'none';$('oDred').textContent=S.dred?S.dred:'None';$('rowJet').style.display=hs?'none':'flex';
   seg('sMode',MODES,'mode');
   $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d;
-  $('oBlue').textContent=S.blue===1?'Just you':S.blue;$('go').textContent=NET.host?'Start online game':'Deploy';$('onl').textContent=NET.host?'Lobby':'Online';$('oRed').textContent=S.red;
+  $('oBlue').textContent=S.blue===1?'Just you':S.blue;$('go').textContent=NET.host?'Start battle':'Deploy';$('onl').textContent=NET.host?'Lobby':'Online';$('oRed').textContent=S.red;
   $('rowRed').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';$('rowUps').style.display=S.mode==='dino'?'none':'flex';
   $('rowTix').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';
   if(S.mode==='conquest'){$('lTix').textContent='Reinforcements';seg('sTix',[50,100,150,250].map(v=>({v,l:v})),'tix')}
@@ -1287,7 +1291,7 @@ function deploy(cfg){cfg=cfg||spCfg();
   showPosts(G.mode==='conquest');
   for(const b of bolts)scene.remove(b.g);bolts.length=0;for(const g of gren)scene.remove(g.m);gren.length=0;feedEl.innerHTML='';
   state='play';for(const s of spots){clearSpot(s);s.t=Math.random()*2}
-  for(const v of vehicles){v.rider=null;v.dead=0;v.hp=v.maxhp;v.heat=0;v.hot=false;v.p.set(v.home[0],0,v.home[1]);v.yaw=v.tyaw=v.home[2];v.pitch=0;v.off=G.mode==='dino'&&v.type==='tank';v.g.visible=!v.off;v.tp=null;v.sc=0}
+  for(const v of vehicles){v.rider=null;v.dead=0;v.hp=v.maxhp;v.heat=0;v.hot=false;v.p.set(v.home[0],0,v.home[1]);v.yaw=v.tyaw=v.home[2];v.pitch=0;v.off=G.mode==='dino'&&v.type==='tank';v.g.visible=!v.off;v.tp=null;v.sc=0;v.rnid=0}
   clearBots();nameN=0;NET.px.clear();NET.pup.clear();setTeam(player,NET.on?netMyTeam():'b');player.name=NET.on?myName:'You';
   if(!NET.cl){const hb=NET.host?netHumans('b'):1,hr=NET.host?netHumans('r'):0;
     for(let i=0;i<cfg.blue-hb;i++)addBot('b');
@@ -1302,7 +1306,7 @@ function deploy(cfg){cfg=cfg||spCfg();
   if(!isTouch)try{const r=R.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}
 }
 $('go').onclick=()=>NET.host?netStart():deploy();$('again').onclick=()=>NET.host?netStart():deploy();
-function toMenu(){state='menu';G={mode:'conquest',diff:1,ups:1,jet:1};showPosts(!MAPS[curMap].hold);setDinoWorld(false);if(BLD)resetHoldout();for(const v of vehicles){v.off=false;v.g.visible=true;v.tp=null}attract();NET.px.clear();NET.pup.clear();player.g.visible=false;player.alive=false;player.dead=9;
+function toMenu(){state='menu';G={mode:'conquest',diff:1,ups:1,jet:1};showPosts(!MAPS[curMap].hold);setDinoWorld(false);if(BLD)resetHoldout();for(const v of vehicles){v.off=false;v.g.visible=true;v.tp=null;v.rnid=0}attract();NET.px.clear();NET.pup.clear();player.g.visible=false;player.alive=false;player.dead=9;
   if(document.exitPointerLock&&locked)document.exitPointerLock();setAim(false);vm.visible=false;cam.fov=baseFov;cam.updateProjectionMatrix();hud.style.display='none';touchUI.style.display='none';over.style.display='block';over.scrollTop=0}
 $('change').onclick=()=>{toMenu();$('end').hidden=true;if(NET.host){NET.st='lobby';NET.win='';showOnline()}else{$('setup').hidden=false;renderSetup()}};
 function endGame(title,text,w){
@@ -1323,7 +1327,7 @@ let myName='';try{myName=localStorage.getItem('stickfront-name')||''}catch(e){}
 if(!myName)myName='Player '+(10+Math.random()*90|0);
 const NET={status:'wait',room:null,gr:null,unsub:null,on:false,host:false,cl:false,code:'',gid:0,st:'lobby',win:'',coop:true,coopNow:true,cfg:null,gview:null,tm:'b',
   px:new Map(),pup:new Map(),ev:[],evOut:0,evSeq:0,shots:[],shSeq:0,sendT:0,adT:0,chkT:1,lastSent:'',lastAd:'',players:[],ads:[],
-  myNid:0,myLife:0,myPeer:'',names:{},hostName:'',hostTm:'b',hostSeen:0,msg:'',view:'',vkey:''};
+  myNid:0,myLife:0,myTpn:0,vi:null,vr:null,vrSeq:0,myPeer:'',names:{},hostName:'',hostTm:'b',hostSeen:0,msg:'',view:'',vkey:''};
 const netCoop=()=>NET.coop||S.mode==='survival';
 const netMyTeam=()=>(NET.host?NET.coopNow:NET.coop)?'b':NET.tm;
 const netPeerTeam=pr=>NET.coopNow?'b':pr.tm==='r'?'r':'b';
@@ -1372,12 +1376,14 @@ function netOver(w){NET.st='over';NET.win=w||'';NET.sendT=0;netAd()}
 function netFromClient(p){const pr=p.presence;if(NET.st!=='play'||(state!=='play'&&state!=='dead'))return;
   let c=NET.pup.get(p.peer);const nm=String(pr.n).slice(0,16)||'Player';
   if(!c){if(pr.j!==NET.gid)return;const team=netPeerTeam(pr);c=addChar(team,nm);c.remote=true;c.peer=p.peer;setGun(c,0);NET.pup.set(p.peer,c);
-    c.lastSeq=(Array.isArray(pr.sh)?pr.sh:[]).reduce((m,e)=>Math.max(m,Array.isArray(e)?num(e[0]):0),0);
+    c.lastSeq=(Array.isArray(pr.sh)?pr.sh:[]).reduce((m,e)=>Math.max(m,Array.isArray(e)?num(e[0]):0),0);c.vrSeq=Array.isArray(pr.vr)?num(pr.vr[0]):0;
     const size=team==='b'?NET.cfg.blue:G.mode==='survival'?999:NET.cfg.red;
     if(chars.filter(o=>o.team===team&&!o.dino).length>size){const b=chars.find(o=>o.team===team&&!o.isPlayer&&!o.remote&&!o.dino&&!o.veh);if(b)netDropChar(b)}
     spawn(c);toast(`${nm} joined`,0x9fe6ff)}
-  c.name=nm;const q=pr.p;
-  if(Array.isArray(q)&&q.length>=8&&c.alive&&q[0]===c.life){c.tx=clamp(num(q[1])/100,-61,61);c.ty=clamp(num(q[2])/100,-8,40);c.tz=clamp(num(q[3])/100,-61,61);
+  c.name=nm;const q=pr.p;c.vi=Array.isArray(pr.vi)&&pr.vi.length>=8?pr.vi:null;
+  const vr=pr.vr;if(Array.isArray(vr)&&num(vr[0])>(c.vrSeq|0)){c.vrSeq=num(vr[0]);const i=vr[1]|0;
+    if(i===-1){if(c.veh)exitVeh(c)}else{const v=vehicles[i];if(c.alive&&v&&!c.veh&&!v.rider&&!v.dead&&!v.off&&(v.type==='turret'||v.team===c.team)){const e=entryOf(v),p=c.g.position;if(Math.hypot(e.x-p.x,e.z-p.z)<(v.type==='tank'?5:3)&&Math.abs(p.y-v.p.y)<1.6)enterVeh(c,v)}}}
+  if(Array.isArray(q)&&q.length>=9&&c.alive&&!c.veh&&q[0]===c.life&&q[8]===(c.tpn|0)){c.tx=clamp(num(q[1])/100,-61,61);c.ty=clamp(num(q[2])/100,-8,40);c.tz=clamp(num(q[3])/100,-61,61);
     c.tyaw=num(q[4])/100;c.pitch=clamp(num(q[5])/100,-.9,.8);const w=q[6]|0;if(W[w]&&w!==c.w)setGun(c,w);c.thrust=!!(q[7]&1)&&!!G.jet}
   if(Array.isArray(pr.sh))for(const e of pr.sh){if(!Array.isArray(e)||!(num(e[0])>c.lastSeq))continue;c.lastSeq=num(e[0]);if(!c.alive)continue;
     const p0=c.g.position,eye=V(p0.x,p0.y+1.4,p0.z);let from=V(num(e[2])/100,num(e[3])/100,num(e[4])/100);if(from.distanceTo(eye)>4)from=eye;
@@ -1388,8 +1394,8 @@ function netG(){const lob=NET.st==='lobby',c=lob?spCfg():NET.cfg;
   return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red}}
 function netSnap(){const r=v=>Math.round(v*10),h=v=>Math.round((v||0)*100);
   return {c:chars.filter(o=>!o.dino).map(o=>{const p=o.g.position;return [o.nid,o.team==='r'?1:0,o.ni===undefined?-1:o.ni,r(p.x),r(p.y),r(p.z),h(o.yaw),h(o.pitch),Math.max(0,Math.ceil(o.hp)),
-      (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0)]}),
-    v:vehicles.map(v=>[r(v.p.x),r(v.p.y),r(v.p.z),h(v.yaw),h(v.tyaw),h(v.pitch),v.dead>0?1:0,v.sc|0,v.rider?(v.rider.team==='r'?2:1):0,v.off?1:0]),
+      (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0),o.tpn|0]}),
+    v:vehicles.map(v=>[r(v.p.x),r(v.p.y),r(v.p.z),h(v.yaw),h(v.tyaw),h(v.pitch),v.dead>0?1:0,v.sc|0,v.rider?(v.rider.team==='r'?2:1):0,v.off?1:0,v.rider?v.rider.nid:0,Math.ceil(v.hp),Math.round(v.heat*100)+(v.hot?1000:0)]),
     p:posts.flatMap(s=>[Math.round(s.prog*100),s.owner==='b'?1:s.owner==='r'?2:0]),
     k:[tickets.b,tickets.r,score.b,score.r,wave,Math.ceil(waveT)],u:spots.map(s=>s.u?UPS.indexOf(s.u):-1)}}
 function netSend(){const playing=NET.st!=='lobby'&&state!=='menu';NET.ev=NET.ev.filter(e=>now-e.t<1.6).slice(-30);
@@ -1428,10 +1434,14 @@ function netApply(s){
   if(Array.isArray(s.u))spots.forEach((sp,i)=>{const want=UPS[s.u[i]]?s.u[i]:-1,cur=sp.u?UPS.indexOf(sp.u):-1;if(want===cur)return;clearSpot(sp);
     if(want>=0){sp.u=UPS[want];sp.g=sp.u.proto.clone();sp.g.position.set(sp.x,sp.y,sp.z);sp.sh=sp.g.getObjectByName('shape');scene.add(sp.g)}});
   if(Array.isArray(s.v))vehicles.forEach((v,i)=>{const e=s.v[i];if(!Array.isArray(e))return;const first=!v.tp;
-    v.tp=V(num(e[0])/10,num(e[1])/10,num(e[2])/10);v.tyw=num(e[3])/100;v.ttyw=num(e[4])/100;v.tpt=num(e[5])/100;v.off=!!e[9];
+    const mine=NET.myNid&&num(e[10])===NET.myNid,hp0=v.hp;v.rnid=num(e[10]);v.hp=num(e[11]);v.heat=(num(e[12])%1000)/100;v.hot=num(e[12])>=1000;if(mine&&v.hp<hp0-3){vig=Math.min(1,vig+.15);shake=Math.max(shake,.08)}
+    v.tp=V(num(e[0])/10,num(e[1])/10,num(e[2])/10);v.off=!!e[9];if(!mine||v.type==='tank')v.tyw=num(e[3])/100;if(!mine){v.ttyw=num(e[4])/100;v.tpt=num(e[5])/100}
     if(first){v.p.copy(v.tp);v.yaw=v.tyw;v.tyaw=v.ttyw;v.pitch=v.tpt}
     const dead=!!e[6];if(dead&&!v.dead&&!first)netBoom(v);if(!dead&&v.dead)v.p.copy(v.tp);v.dead=dead?1:0;v.g.visible=!dead&&!v.off;
     const d=(num(e[7])-(v.sc|0)+256)&255;if(!first&&!dead&&d>0&&d<10)for(let k=0;k<Math.min(d,2);k++)netVehShot(v,e[8]);v.sc=num(e[7])&255});
+  {const mv=NET.myNid&&player.alive?vehicles.find(v=>v.rnid===NET.myNid&&!v.dead):null;
+    if(mv&&player.veh!==mv){player.veh=mv;player.thrust=false;player.vx=player.vz=player.vy=0;setAim(false);if(mv.type==='turret')yaw=mv.yaw;else yaw=mv.tyaw;tone('square',300,500,.12,.12);toast(mv.type==='tank'?'Hover tank · E or USE to get out':'Turret · E or USE to get out',0x9fe6ff)}
+    else if(!mv&&player.veh)player.veh=null}
   if(!Array.isArray(s.c))return;const seen=new Set();
   for(const e of s.c){if(!Array.isArray(e)||e.length<14)continue;const nid=num(e[0]),team=e[1]?'r':'b',fl=num(e[9]);seen.add(nid);
     if(NET.myNid&&nid===NET.myNid){netMe(e,team);continue}
@@ -1447,8 +1457,9 @@ function netApply(s){
     const d=(num(e[11])-(c.sc|0)+256)&255;if(d>0&&d<12&&c.alive&&c.vis)for(let k=0;k<Math.min(d,3);k++)proxyShot(c);c.sc=num(e[11])&255}
   for(const [nid,c] of NET.px)if(!seen.has(nid)){netDropChar(c);NET.px.delete(nid)}}
 function netMe(e,team){if(player.team!==team)setTeam(player,team);const al=!!(e[9]&1),life=num(e[12]);
-  if(al&&life!==NET.myLife){NET.myLife=life;spawn(player,[num(e[3])/10,num(e[5])/10]);yaw=team==='b'?0:Math.PI;pitch=-.05;if(state==='dead'){state='play';deadEl.style.display='none'}return}
-  if(!al&&player.alive&&life===NET.myLife){player.alive=false;player.thrust=false;player.flame.visible=false;player.ice.visible=false;player.dead=0;player.deaths++;state='dead';deadT=5;setAim(false);return}
+  if(al&&life===NET.myLife&&num(e[14])!==NET.myTpn){NET.myTpn=num(e[14]);player.veh=null;player.g.position.set(num(e[3])/10,num(e[4])/10,num(e[5])/10);player.vy=player.vx=player.vz=0;player.g.visible=true}
+  if(al&&life!==NET.myLife){NET.myLife=life;NET.myTpn=num(e[14]);spawn(player,[num(e[3])/10,num(e[5])/10]);yaw=team==='b'?0:Math.PI;pitch=-.05;if(state==='dead'){state='play';deadEl.style.display='none'}return}
+  if(!al&&player.alive&&life===NET.myLife){player.veh=null;player.alive=false;player.thrust=false;player.flame.visible=false;player.ice.visible=false;player.dead=0;player.deaths++;state='dead';deadT=5;setAim(false);return}
   if(player.alive){const hp=num(e[8]);if(hp<player.hp-3){vig=Math.min(1,vig+.45);tone('square',200,90,.12,.12)}player.hp=hp;player.shield=num(e[13]);if(e[9]&8)player.frozen=Math.max(player.frozen,.4)}}
 function proxyShot(c){const w=W[c.w];if(!w)return;const p=c.g.position,y=c.tyaw;
   shoot(c,V(c.tx+Math.sin(y)*.75,c.ty+1.4,c.tz+Math.cos(y)*.75),vfwd(y,c.pitch),w,0,w.pel>1?w.spread:w.spread*.5)}
@@ -1462,7 +1473,7 @@ function netVehUpd(dt){const k=1-Math.exp(-dt*12);
   for(const v of vehicles){if(v.tp&&!v.dead){if(v.p.distanceTo(v.tp)>8)v.p.copy(v.tp);else v.p.lerp(v.tp,k);v.yaw+=angDiff(v.yaw,v.tyw)*k;v.tyaw+=angDiff(v.tyaw,v.ttyw)*k;v.pitch+=(v.tpt-v.pitch)*k}
     if(!v.off&&!v.dead)placeVeh(v)}}
 // moves a stickman that someone else controls (a guest's stickman on the host, or anyone's on a guest) toward where it was last reported
-function netMover(c,dt){const p=c.g.position;if(c.tx===undefined){c.tx=p.x;c.ty=p.y;c.tz=p.z;c.tyaw=c.yaw}
+function netMover(c,dt){if(c.veh){if(c.remote)netDriveRemote(c,dt);return}const p=c.g.position;if(c.tx===undefined){c.tx=p.x;c.ty=p.y;c.tz=p.z;c.tyaw=c.yaw}
   const ox=p.x,oz=p.z,k=1-Math.exp(-dt*14);
   if(Math.hypot(c.tx-p.x,c.tz-p.z)>8)p.set(c.tx,c.ty,c.tz);else{p.x+=(c.tx-p.x)*k;p.y+=(c.ty-p.y)*k;p.z+=(c.tz-p.z)*k}
   c.yaw+=angDiff(c.yaw,c.tyaw)*Math.min(1,k*1.5);
@@ -1471,7 +1482,19 @@ function netMover(c,dt){const p=c.g.position;if(c.tx===undefined){c.tx=p.x;c.ty=
 function netShot(from,dir,wi,dm,spr){NET.shots.push({t:now,d:[++NET.shSeq,wi,...[from.x,from.y,from.z].map(v=>Math.round(v*100)),...[dir.x,dir.y,dir.z].map(v=>Math.round(v*1000)),Math.round(dm*10),Math.round(spr*1000)]})}
 function netNadeOut(from,vel,fuse){NET.shots.push({t:now,d:[++NET.shSeq,-1,...[from.x,from.y,from.z,vel.x,vel.y,vel.z,fuse].map(v=>Math.round(v*100)),0]})}
 function netSendClient(){const p=player.g.position,r=v=>Math.round(v*100);NET.shots=NET.shots.filter(s=>now-s.t<.9).slice(-20);
-  gp({p:[NET.myLife,r(p.x),r(p.y),r(p.z),r(yaw),r(pitch),player.w,player.thrust?1:0],sh:NET.shots.map(s=>s.d),j:NET.gid})}
+  gp({p:[NET.myLife,r(p.x),r(p.y),r(p.z),r(yaw),r(pitch),player.w,player.thrust?1:0,NET.myTpn|0],sh:NET.shots.map(s=>s.d),j:NET.gid,vi:player.veh?NET.vi:null,vr:NET.vr})}
+function netVehReq(i){NET.vr=[++NET.vrSeq,i];NET.sendT=0}
+// a guest drives: aim and steering are drawn at once on this device and sent to the host, which moves the vehicle and fires
+function netVehClient(dt){const c=player,v=c.veh,p=c.g.position;let mx=0,mz=0;
+  if(v.type==='turret'){v.yaw=v.tyw=yaw;v.pitch=v.tpt=clamp(pitch,-.45,.6);const e=entryOf(v);p.set(e.x,v.p.y,e.z)}
+  else{let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-tc.my,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+tc.mx;const m=Math.hypot(f,s);if(m>1){f/=m;s/=m}
+    const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=-Math.cos(yaw),rz=Math.sin(yaw);mx=fx*f+rx*s;mz=fz*f+rz*s;v.tyaw=v.ttyw=yaw;v.pitch=v.tpt=clamp(pitch+.06,-.2,.5);p.copy(v.p)}
+  placeVeh(v);const fire=(mouseDown&&!isTouch||keys.KeyF||touchFire)&&!v.hot,d=vehAimDir(v);
+  NET.vi=[Math.round(mx*100),Math.round(mz*100),Math.round(yaw*100),Math.round(pitch*100),fire?1:0,Math.round(d.x*1000),Math.round(d.y*1000),Math.round(d.z*1000)];jumpReq=false;nadeReq=false}
+function netDriveRemote(c,dt){const v=c.veh,q=c.vi;if(now-c.lastHit>4)c.hp=Math.min(c.maxhp||100,c.hp+18*dt);if(!q)return;
+  const yw=num(q[2])/100,pt=num(q[3])/100;
+  if(v.type==='turret'){v.yaw=yw;v.pitch=clamp(pt,-.45,.6)}else{driveTank(v,clamp(num(q[0])/100,-1,1),clamp(num(q[1])/100,-1,1),dt);v.tyaw=yw;v.pitch=clamp(pt+.06,-.2,.5)}
+  if(q[4]){const d=V(num(q[5]),num(q[6]),num(q[7]));if(d.lengthSq()>.25)vehShoot(v,c,d.normalize())}}
 function netTick(dt){if(!NET.on||!NET.gr)return;NET.sendT-=dt;NET.adT-=dt;const playing=state==='play'||state==='dead';
   if(NET.host){if(NET.sendT<=0){NET.sendT=playing?1/15:.4;netSend()}if(NET.adT<=0){NET.adT=2;netAd()}}
   else{if(playing&&NET.gid&&NET.sendT<=0){NET.sendT=1/15;netSendClient()}
