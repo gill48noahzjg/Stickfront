@@ -39,6 +39,17 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
 - **Pickups:** med kit, shield, damage boost, speed boost, no overheat, extra grenades, and weapon upgrades of up to 3 stars.
 - **Getting around:** jump pads, stairs, rooftops, and bushes that hide you from enemies farther than about 6 steps away.
 
+## Online play
+
+Play with friends on different phones and computers at the same time. Tap **Online** on the setup screen.
+
+- **Host a game:** the battle uses the map, game type, team sizes and difficulty from the setup screen. Choose **Co-op** (everyone on blue against red bots) or **Versus** (each player picks blue or red). Bots fill the empty spots on each team.
+- **Join a game:** open games show up on the Online screen. Pick your team (in Versus) and your 2 weapons while you wait.
+- Online works for Conquest, Deathmatch and Survival (Survival is always co-op). Dino Rounds is single-player only.
+- The host's device runs the battle, so the host needs to keep the game open. If the host's screen locks, the battle pauses for everyone, and if the host leaves, the game ends.
+- Only the host can use turrets and hover tanks for now.
+- Online play needs the claude.ai version of the page, with each friend signed in and the page shared with them.
+
 ## Controls
 
 | Action | Phone (held sideways) | Keyboard and mouse |
