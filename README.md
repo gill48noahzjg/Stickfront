@@ -47,7 +47,8 @@ Play with friends on different phones and computers at the same time. Tap **Onli
 - **Join a game:** open games show up on the Online screen. If a game doesn't show up, type the host's 5-character code under **Join with a code**. Pick your team (in Versus) and your 2 weapons, then tap **I'm ready**.
 - **Waiting room:** the host's lobby shows the game code and every player who has joined, each marked **Ready** or **Not ready**, with a count such as "1 of 2 ready". The host hears a chime and sees a message when someone joins or gets ready. When everyone is ready, the Start button turns green.
 - **Hosting bar:** if the host goes back to the setup screen, a bar across the top keeps showing the code, how many are waiting and how many are ready, with a Start battle button once everyone is ready.
-- Online works for Conquest, Deathmatch and Survival (Survival is always co-op). Dino Rounds is single-player only.
+- Online works for every game type. Survival and Dino Rounds are always co-op.
+- **Dino Rounds online:** the host runs the dinosaurs and rounds for everyone. Each player earns and spends their own points. Weapons, perks and upgrades you buy are yours alone. Opening doors and barricades opens them for everyone, and anyone can rebuild the boards in Holdout. Power-up drops work for the whole team. The Mystery Crate rolls on your own screen.
 - The host's device runs the battle, so the host needs to keep the game open. If the host's screen locks, the battle pauses for everyone, and if the host leaves, the game ends.
 - Everyone can use turrets and their own team's hover tank. For friends, the vehicle responds a moment after their input, because the host's device moves it.
 - Online play needs the claude.ai version of the page, with each friend signed in and the page shared with them.
