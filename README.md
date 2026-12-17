@@ -26,7 +26,7 @@ It's built for a phone held sideways, and it also works with a mouse and keyboar
   - **Sniper:** hits instantly.
   - **Rocket:** explodes and hits groups.
   - **Bouncer:** bolts ricochet off walls up to 3 times.
-  - **Freeze Ray:** a short beam that slows enemies down.
+  - **Freeze Ray:** a short beam that nearly freezes enemies in place: they move at 15% speed and attack far more slowly.
   - **Chain Zapper:** lightning that jumps between up to 3 enemies.
   - **Seeker:** homing missiles.
   - **Minigun:** spins up into a bolt storm.

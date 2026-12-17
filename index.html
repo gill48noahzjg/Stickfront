@@ -419,7 +419,7 @@ const W=[
  {name:'Sniper',desc:'Instant hit from far away, with scope',st:[5,1,5],rate:1.1,dmg:100,pel:1,spread:.04,aimSpread:0,heat:.36,hitscan:true,zoom:4.5,len:3.2,thick:.8,glow:0x7dffb0,scope:true,bot:{rate:2.4,spread:.012,range:[24,50]}},
  {name:'Rocket',desc:'Explodes and hits groups',st:[5,1,3],rate:1.3,dmg:95,pel:1,spread:.01,aimSpread:.003,heat:.5,speed:36,zoom:1.5,len:.9,thick:3,glow:0xffa040,splash:4.5,rocket:true},
  {name:'Bouncer',desc:'Bolts bounce off walls up to 3 times',st:[3,3,3],rate:.2,dmg:30,pel:1,spread:.015,aimSpread:.004,heat:.09,speed:55,zoom:1.6,len:.5,thick:2.2,glow:0xb8ff3a,bolt:0xb8ff3a,bounce:3,snd:'bounce',bot:{rate:.6,spread:.04,range:[8,24]}},
- {name:'Freeze Ray',desc:'Short beam that slows enemies to a crawl',st:[1,5,1],rate:.07,dmg:4,pel:1,spread:.006,aimSpread:.004,heat:.022,kind:'freeze',zoom:1.2,glow:0x8fe8ff,snd:'freeze',bot:{rate:.12,spread:.03,range:[4,16]}},
+ {name:'Freeze Ray',desc:'Short beam that nearly freezes enemies in place',st:[2,5,1],rate:.07,dmg:6,pel:1,spread:.006,aimSpread:.004,heat:.022,kind:'freeze',zoom:1.2,glow:0x8fe8ff,snd:'freeze',bot:{rate:.12,spread:.03,range:[4,16]}},
  {name:'Chain Zapper',desc:'Lightning that jumps between enemies',st:[3,2,2],rate:.55,dmg:45,pel:1,spread:.008,aimSpread:.002,heat:.2,kind:'zap',zoom:1.4,glow:0xc59bff,snd:'zap',bot:{rate:1.4,spread:.02,range:[6,22]}},
  {name:'Seeker',desc:'Missiles that chase the nearest enemy',st:[4,1,4],rate:.9,dmg:70,pel:1,spread:.02,aimSpread:.01,heat:.34,speed:26,zoom:1.6,len:.7,thick:2.4,glow:0xff7a2a,bolt:0xff7a2a,splash:3.5,homing:true,snd:'seek',bot:{rate:2.2,spread:.02,range:[12,35]}},
  {name:'Minigun',desc:'Spins up into a bolt storm',st:[2,5,2],rate:.2,dmg:11,pel:1,spread:.05,aimSpread:.03,heat:.022,speed:85,zoom:1.3,len:.9,thick:.9,glow:0xffd23f,spin:true,snd:'mini',bot:{rate:.14,spread:.07,range:[8,24]}},
@@ -549,7 +549,7 @@ function rail(c,from,dir,dmg){const r=trace(from,dir,c.team,220,true);
   for(const h of r.hits){if(h.v)damageVeh(h.v,dmg,c);else damage(h.e,dmg*(h.head?1.5:1),c,h.head);spark(h.p,0xbffaff,9,5)}spark(r.end,0x9ff6ff,10,6);
   beam(from,r.end,cmat(0x5ff2ff),.32,.45);const d=cam.position.distanceTo(from);shake=Math.max(shake,c.isPlayer?.12:.08/(1+d*.1))}
 function freezeRay(c,from,dir,dmg){const r=trace(from,dir,c.team,22,false);
-  for(const h of r.hits){hurt(h,dmg,c,false);if(h.e)h.e.frozen=1.6;if(Math.random()<.4)spark(h.p,0xd8f8ff,2,3)}if(!r.hits.length&&Math.random()<.4)spark(r.end,0xd8f8ff,2,2);
+  for(const h of r.hits){hurt(h,dmg,c,false);if(h.e)h.e.frozen=2.4;if(Math.random()<.4)spark(h.p,0xd8f8ff,2,3)}if(!r.hits.length&&Math.random()<.4)spark(r.end,0xd8f8ff,2,2);
   beam(from,r.end,cmat(0x8fe8ff),.14,.09)}
 function zap(c,from,dir,dmg){const r=trace(from,dir,c.team,35,false),mat=cmat(0xc59bff);
   if(!r.hits.length){lightning(from,r.end,mat);spark(r.end,0xe0ccff,5,4);return}
@@ -809,7 +809,7 @@ function bot(c,dt){
     c.pitch=Math.atan2(q.y+1.3-(p.y+1.4),d);
     c.strafeT-=dt;if(c.strafeT<=0){c.strafeT=1+Math.random()*1.8;c.strafe=Math.random()<.5?-1:1;if(Math.random()<.25||w.scope)c.strafe=Math.random()<.5?0:c.strafe}
     const f=d>bw.range[1]?1:d<bw.range[0]?-.8:0;mx=ux*f-uz*c.strafe*.8;mz=uz*f+ux*c.strafe*.8;speed=4.2;
-    c.cd-=dt*(c.frozen>0?.5:1);
+    c.cd-=dt*(c.frozen>0?.25:1);
     if(c.cd<=0&&Math.abs(angDiff(c.yaw,Math.atan2(dx,dz)))<.3){
       c.cd=bw.rate*D().rate*(.85+Math.random()*.4);
       const from=new T.Vector3(p.x+Math.sin(c.yaw)*.75,p.y+1.4,p.z+Math.cos(c.yaw)*.75);
@@ -821,7 +821,7 @@ function bot(c,dt){
     if(d>1.2){mx=dx/d;mz=dz/d;speed=5;c.yaw+=angDiff(c.yaw,Math.atan2(dx,dz))*Math.min(1,dt*6)}
   }
   if(c.detour>0){c.detour-=dt;mx=c.dx;mz=c.dz;speed=5}
-  if(c.spdT>0)speed*=1.35;if(c.frozen>0)speed*=.35;
+  if(c.spdT>0)speed*=1.35;if(c.frozen>0)speed*=.15;
   if(c.jetT>0){c.jetT-=dt;if(c.vy===0)c.vy=8.5;c.thrust=true}else c.thrust=false;
   const ox=p.x,oz=p.z,m=Math.hypot(mx,mz);if(m>0){p.x+=mx/m*speed*dt;p.z+=mz/m*speed*dt}
   p.x+=c.vx*dt;p.z+=c.vz*dt;
@@ -890,7 +890,7 @@ function playerUpdate(dt){
   let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-tc.my,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+tc.mx;
   const m=Math.hypot(f,s);if(m>1){f/=m;s/=m}
   const sprint=(keys.ShiftLeft||keys.ShiftRight||Math.hypot(tc.mx,tc.my)>.92)&&!aiming;
-  const sp=(aiming?3.4:sprint&&f>0?9.5:6)*(c.spdT>0?1.4:1)*(perks.swift?1.2:1)*(c.frozen>0?.45:1)*(w.spin&&spin>.3?.7:1);const ox=p.x,oz=p.z;
+  const sp=(aiming?3.4:sprint&&f>0?9.5:6)*(c.spdT>0?1.4:1)*(perks.swift?1.2:1)*(c.frozen>0?.3:1)*(w.spin&&spin>.3?.7:1);const ox=p.x,oz=p.z;
   p.x+=((fx*f+rx*s)*sp+c.vx)*dt;p.z+=((fz*f+rz*s)*sp+c.vz)*dt;collide(p,ox,oz);pushFromTanks(c);
   const fl=floorAt(p.x,p.z,p.y),grounded=c.vy===0&&p.y<=fl+.01;
   if(jumpReq&&grounded)c.vy=c.spdT>0?11:8.5;jumpReq=false;
@@ -906,7 +906,7 @@ function playerUpdate(dt){
   c.ncd-=dt;
   if(nadeReq&&c.nades>0&&c.ncd<=0)throwNade(c,new T.Vector3(p.x+fx*.4,p.y+1.6,p.z+fz*.4),d.clone().multiplyScalar(17).add(new T.Vector3(0,4.5,0)),2.2);
   nadeReq=false;
-  c.cd-=dt*(c.frozen>0?.6:1);
+  c.cd-=dt*(c.frozen>0?.35:1);
   const want=(mouseDown&&!isTouch||keys.KeyF||touchFire)&&!hot[c.w];
   spin=w.spin?clamp(spin+(want?dt*1.3:-dt*2),0,1):0;
   let go=false;
@@ -1019,7 +1019,7 @@ function addDino(kind){const o=makeDino(kind),t=DT[kind];
   const c={team:'d',name:t.name,dino:true,kind,isPlayer:false,...o,alive:true,dead:0,poof:false,yaw:0,pitch:0,vy:0,vx:0,vz:0,phase:0,think:0,atk:1,bite:0,target:null,goal:null,frozen:0,shield:0,dmgT:0,spdT:0,coolT:0,inv:0,kills:0,deaths:0,lastHit:-9,stuck:0,detour:0,dx:0,dz:0,prev:{x:0,z:0},chargeT:0,chargeCd:3,far:0,sees:false,veh:null,wantVeh:null,thrust:false,nades:0,ncd:0,cd:0,fuel:0,jetT:0};
   c.hp=c.maxhp=t.hp(dinoRound)*(.85+G.diff*.15);const [x,z]=edgePoint();c.g.position.set(x,floorAt(x,z,.3),z);c.yaw=Math.atan2(-x,-z);c.g.rotation.y=c.yaw;scene.add(c.g);chars.push(c);
   if(kind==='rex'||kind==='alpha'){toast(kind==='rex'?'A T-Rex is coming!':'An Alpha Raptor is coming!',0xff5040);roar(c)}return c}
-function dinoAI(c,dt){const p=c.g.position,t_=DT[c.kind];c.think-=dt;c.atk-=dt;c.chargeCd-=dt;
+function dinoAI(c,dt){const p=c.g.position,t_=DT[c.kind];c.think-=dt;c.atk-=dt*(c.frozen>0?.4:1);c.chargeCd-=dt;
   if(c.target&&!c.target.alive)c.target=null;
   if(c.think<=0){c.think=.35+Math.random()*.3;let best=null,bd=1e9;
     for(const e of chars){if(!e.alive||e.dino)continue;const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z)*(e.isPlayer?.8:1)*(e.team==='b'?1:1.3);if(d<bd){bd=d;best=e}}
@@ -1034,21 +1034,21 @@ function dinoAI(c,dt){const p=c.g.position,t_=DT[c.kind];c.think-=dt;c.atk-=dt;c
   c.tearing=null;
   if(G.hold&&NAV){for(const e of ENTRIES){if(e.boards>0&&Math.abs(p.y-e.y)<1.2&&Math.hypot(e.out.x-p.x,e.out.z-p.z)<1.9){c.tearing=e;break}}
     if(!c.tearing&&c.chargeT<=0){const fg=flowGoal(p);if(fg)c.goal=fg}}
-  const t=c.target;let mx=0,mz=0,spd=t_.speed*(c.frozen>0?.35:1)*(1+Math.min(.35,dinoRound*.015));
-  if(c.tearing){const e=c.tearing;c.yaw+=angDiff(c.yaw,Math.atan2(e.x-p.x,e.z-p.z))*Math.min(1,dt*6);c.tearT=(c.tearT||t_.tear)-dt*(c.frozen>0?.4:1);c.bite=.15;
+  const t=c.target;let mx=0,mz=0,spd=t_.speed*(c.frozen>0?.15:1)*(1+Math.min(.35,dinoRound*.015));
+  if(c.tearing){const e=c.tearing;c.yaw+=angDiff(c.yaw,Math.atan2(e.x-p.x,e.z-p.z))*Math.min(1,dt*6);c.tearT=(c.tearT||t_.tear)-dt*(c.frozen>0?.2:1);c.bite=.15;
     if(c.tearT<=0){c.tearT=t_.tear;e.boards--;updEntry(e);const dd=cam.position.distanceTo(p);tone('square',220,90,.18,.2/(1+dd*.08));spark(new T.Vector3(e.x,e.y+1.2,e.z),0xb08356,6,4)}}
   else if(t&&c.goal){const q=t.g.position,dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)||1,dy=q.y-p.y;let gx=c.goal.x-p.x,gz=c.goal.z-p.z;const gd=Math.hypot(gx,gz)||1;
     if(c.chargeT>0){c.chargeT-=dt;mx=Math.sin(c.yaw);mz=Math.cos(c.yaw);spd*=2.6;
       if(d<t_.reach+.6&&Math.abs(dy)<2&&c.atk<=0){c.atk=t_.atk;damage(t,t_.dmg*dmgScale(),c,false);if(!t.veh){t.vx=Math.sin(c.yaw)*9;t.vz=Math.cos(c.yaw)*9;t.vy=Math.max(t.vy,5)}c.chargeT=0}}
     else{const near=d<t_.reach*.75&&Math.abs(dy)<1.6;c.yaw+=angDiff(c.yaw,Math.atan2(near?dx:gx,near?dz:gz))*Math.min(1,dt*(c.kind==='rex'?2.6:6));
       if(t_.spit){if(d>13||!c.sees){mx=gx/gd;mz=gz/gd}else if(d<7){mx=-dx/d;mz=-dz/d}
-        if(c.sees&&d<18&&c.atk<=0){c.atk=t_.atk*(c.frozen>0?2:1);c.bite=.2;const from=new T.Vector3(p.x+Math.sin(c.yaw)*1.4,p.y+1.6,p.z+Math.cos(c.yaw)*1.4),tq=chest(t);
+        if(c.sees&&d<18&&c.atk<=0){c.atk=t_.atk*(c.frozen>0?2.5:1);c.bite=.2;const from=new T.Vector3(p.x+Math.sin(c.yaw)*1.4,p.y+1.6,p.z+Math.cos(c.yaw)*1.4),tq=chest(t);
           const dir=new T.Vector3(tq.x-from.x,tq.y-from.y,tq.z-from.z).normalize();dir.x+=(Math.random()-.5)*.06*D().sp;dir.y+=(Math.random()-.5)*.06;fire(c,from,dir.normalize(),DSPIT,t_.dmg*dmgScale());
           const dd=cam.position.distanceTo(from);tone('triangle',600,200,.2,.15/(1+dd*.1))}}
       else{if(!near){mx=gx/gd;mz=gz/gd}
         if(t_.charge&&d>7&&d<20&&c.chargeCd<=0&&c.sees&&Math.abs(dy)<1.5){c.chargeT=1.3;c.chargeCd=5+Math.random()*3;c.yaw=Math.atan2(dx,dz);const dd=cam.position.distanceTo(p);tone('sawtooth',260,90,.5,.25/(1+dd*.08))}
         if(!G.hold&&c.kind==='raptor'&&dy>1.6&&d<6&&c.vy===0){c.vy=10.5;c.vx=dx/d*5;c.vz=dz/d*5}
-        if(d<t_.reach&&Math.abs(dy)<2.3&&c.atk<=0){c.atk=t_.atk*(c.frozen>0?1.8:1);c.bite=.28;const dd=cam.position.distanceTo(p);
+        if(d<t_.reach&&Math.abs(dy)<2.3&&c.atk<=0){c.atk=t_.atk*(c.frozen>0?2.5:1);c.bite=.28;const dd=cam.position.distanceTo(p);
           if(c.kind==='rex')tone('sawtooth',140,60,.4,.3/(1+dd*.05));else tone('sawtooth',950,380,.22,.16/(1+dd*.1))}}}
     if(c.bite>0){c.bite-=dt;if(c.bite<=0&&!t_.spit&&t.alive&&Math.hypot(t.g.position.x-p.x,t.g.position.z-p.z)<t_.reach+.7&&Math.abs(t.g.position.y-p.y)<2.5){damage(t,t_.dmg*dmgScale(),c,false);if(c.kind==='rex')shake=Math.max(shake,.3)}}}
   if(c.detour>0){c.detour-=dt;mx=c.dx;mz=c.dz}
