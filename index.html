@@ -1267,8 +1267,9 @@ function renderSetup(){
   const hs=holdSel();seg('sArena',[{v:'open',l:'Open field'},{v:'hold',l:'Holdout'}],'arena');$('rowArena').style.display=S.mode==='dino'?'flex':'none';
   seg('sMap',Object.entries(MAPS).filter(([v,m])=>!!m.hold===hs).map(([v,m])=>({v,l:m.name})),hs?'hmap':'map');$('mapDesc').textContent=MAPS[effMap()].desc;
   $('rowDred').style.display=S.mode==='dino'?'flex':'none';$('oDred').textContent=S.dred?S.dred:'None';$('rowJet').style.display=hs?'none':'flex';
-  seg('sMode',MODES,'mode');
-  $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d;
+  if(NET.on&&S.mode==='dino'){S.mode='conquest';save()}
+  seg('sMode',NET.on?MODES.filter(m=>m.v!=='dino'):MODES,'mode');
+  $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d+(NET.on?' (Dino Rounds is hidden while you\'re in an online game, because it\'s single-player for now.)':'');
   $('oBlue').textContent=S.blue===1?'Just you':S.blue;$('go').textContent=NET.host?'Start battle':'Deploy';$('onl').textContent=NET.host?'Lobby':'Online';$('oRed').textContent=S.red;
   $('rowRed').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';$('rowUps').style.display=S.mode==='dino'?'none':'flex';
   $('rowTix').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';
@@ -1575,7 +1576,7 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
       hh('p',{cls:'desc',text:coop?'Everyone is on the blue team, fighting red bots together.':'Players pick blue or red and fight each other. Bots fill both teams.'}));
     if(S.mode==='survival'&&!NET.coop)ts.append(hh('p',{cls:'ol-note ol-warn',text:'Survival is always co-op, so everyone will be on blue.'}));
     if(!coop)ts.append(teamPick());el.append(ts);
-    el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:`${modeL(S.mode)} on ${MAPS[S.map].name} · ${DIFF[S.diff].name} bots · Blue team ${S.blue}`+(S.mode==='survival'?'':` · Red team ${S.red}`)+'. Team sizes include players.'}),
+    el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:`${modeL(S.mode)} on ${MAPS[S.map].name} · ${DIFF[S.diff].name} bots. Blue team: ${S.blue} stickmen`+(S.mode==='survival'?'':` · Red team: ${S.red} stickmen`)+'. Those totals count real players first, and bots fill the rest. For example, with 3 people on a blue team of 10, you get 3 players and 7 bots.'}),
       dino?hh('p',{cls:'ol-note ol-warn',text:'Dino Rounds is single-player for now. Pick Conquest, Deathmatch or Survival in the settings.'}):null,hh('button',{cls:'big alt',text:'Change settings',on:showSetup})));
     el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(wn&&wr===wn?' rdy':''),text:wn&&wr===wn?'Start battle · everyone ready':'Start battle',disabled:dino,on:()=>netStart()})),wn&&wr<wn?hh('p',{cls:'ol-note',text:`${wn-wr} player${wn-wr===1?' is':'s are'} not ready yet. You can still start, and they'll be pulled into the battle.`}):null);
   }else{
