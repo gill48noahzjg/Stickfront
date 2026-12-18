@@ -582,7 +582,8 @@ function makeStick(team){
   const mat=teamMat[tk(team)],g=new T.Group(),body=new T.Group();g.add(body);
   const head=new T.Mesh(headGeo,mat);head.position.y=1.62;head.castShadow=true;body.add(head);
   const torso=limb(.52,mat);torso.position.y=1.43;body.add(torso);
-  const lh=limb(.92,mat),rh=limb(.92,mat);lh.position.set(-.1,.92,0);rh.position.set(.1,.92,0);
+  const lh=limb(.47,mat),rh=limb(.47,mat);lh.position.set(-.1,.92,0);rh.position.set(.1,.92,0);
+  const lk=limb(.47,mat),rk=limb(.47,mat);lk.position.y=-.45;rk.position.y=-.45;lh.add(lk);rh.add(rk);
   const la=limb(.55,mat),ra=limb(.55,mat);la.position.set(-.14,1.37,0);ra.position.set(.14,1.37,0);
   la.rotation.z=.32;ra.rotation.z=-.08;
   const hold=new T.Group();hold.position.set(0,-.55,.03);hold.rotation.x=Math.PI/2;ra.add(hold);
@@ -591,7 +592,7 @@ function makeStick(team){
   const jet=new T.Group();jet.position.set(0,1.2,-.14);jet.visible=false;body.add(jet);
   const jb=new T.Mesh(UB,jetMat);jb.scale.set(.34,.36,.14);jet.add(jb);
   const flame=new T.Group();jet.add(flame);for(const x of [-.1,.1]){const f=new T.Mesh(flameGeo,flameMat);f.position.set(x,-.35,0);f.rotation.x=Math.PI;flame.add(f)}flame.visible=false;
-  return {g,body,lh,rh,la,ra,hold,ice,jet,flame};
+  return {g,body,lh,rh,lk,rk,la,ra,hold,ice,jet,flame};
 }
 function setGun(c,i){c.w=i;while(c.hold.children.length)c.hold.remove(c.hold.children[0]);c.hold.add(GUNS[i].clone())}
 const NAMES=['Ace','Bolt','Dash','Echo','Flint','Ghost','Hawk','Jinx','Kilo','Lynx','Moss','Nova','Onyx','Pike','Rook','Sage','Tank','Vex','Wren','Zed'];
@@ -617,6 +618,8 @@ function addBot(team){const c=addChar(team,botName(nameN));if(team==='f')c.team=
 function los(a,b){const pv=PASSB;PASSB=true;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.hypot(dx,dy,dz),n=Math.ceil(d/.8);for(let i=1;i<n;i++){const t=i/n;if(solid(a.x+dx*t,a.y+dy*t,a.z+dz*t)){PASSB=pv;return false}}PASSB=pv;return true}
 function canSee(a,b){if(!los(a,b))return false;const dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz;if(dd<36||a.y>3||b.y>3.5)return true;
   for(const u of bushes){if(Math.hypot(a.x-u.x,a.z-u.z)<u.r)continue;const t=clamp(((u.x-a.x)*dx+(u.z-a.z)*dz)/dd,0,1);if(Math.hypot(a.x+dx*t-u.x,a.z+dz*t-u.z)<u.r*.9)return false}return true}
+const _mz=new T.Vector3();
+function muzzle(c,dir){c.g.updateMatrixWorld(true);return c.hold.getWorldPosition(new T.Vector3()).addScaledVector(dir,.45)}
 const chest=c=>({x:c.g.position.x,y:c.g.position.y+(c.chestY||1.3-.45*(c.ch||0)),z:c.g.position.z});
 function hitChar(c,x,y,z){const q=c.g.position;if(!c.dino){const dx=x-q.x,dz=z-q.z,lo=.45*(c.ch||0);return dx*dx+dz*dz<.16&&y>q.y&&y<q.y+1.85-lo?(y>q.y+1.42-lo?2:1):0}
   const sy=Math.sin(c.yaw),cy=Math.cos(c.yaw);for(const h of c.hit){const dx=x-(q.x+sy*h[0]),dy=y-(q.y+h[1]),dz=z-(q.z+cy*h[0]);if(dx*dx+dy*dy+dz*dz<h[2]*h[2])return h[3]?2:1}return 0}
@@ -965,8 +968,10 @@ function updBolts(dt){PASSB=true;
 function animate(c,dt,speed,air){
   c.g.rotation.y=c.yaw;
   c.ch=(c.ch||0)+((c.crouch&&!air?1:0)-(c.ch||0))*Math.min(1,dt*12);const ch=c.ch;
-  c.phase+=dt*speed*(1.7+ch*1.3);const sw=air?.5:Math.sin(c.phase)*.65*Math.min(1,speed/4);
-  c.lh.rotation.x=sw*(1-ch*.6)-1.0*ch;c.rh.rotation.x=(air?-.6:-sw)*(1-ch*.6)+1.05*ch;
+  c.phase+=dt*speed*(1.7+ch*1.3);const mv=Math.min(1,speed/4),sw=air?.5:Math.sin(c.phase)*.65*mv;
+  // legs stay straight except when crouching, which is a kneel: left knee up in front, right knee on the ground
+  c.lh.rotation.x=sw*(1-ch)+(-1.5+sw*.35)*ch;c.lk.rotation.x=1.5*ch;
+  c.rh.rotation.x=(air?-.6:-sw)*(1-ch)+(.05-sw*.35)*ch;c.rk.rotation.x=1.55*ch;
   const a=-1.52-c.pitch;c.la.rotation.x=a;c.ra.rotation.x=a;
   c.body.position.y=(air?0:Math.abs(Math.cos(c.phase))*.05*Math.min(1,speed/4))-.45*ch;
 }
@@ -1022,8 +1027,8 @@ function bot(c,dt){
     c.cd-=dt*(c.frozen>0?.25:1);
     if(c.cd<=0&&Math.abs(angDiff(c.yaw,Math.atan2(dx,dz)))<.3){
       c.cd=bw.rate*D().rate*(.85+Math.random()*.4);
-      const from=new T.Vector3(p.x+Math.sin(c.yaw)*.75,p.y+1.4,p.z+Math.cos(c.yaw)*.75);
-      const base=new T.Vector3(q.x,q.y+.6+Math.random()*1.1,q.z).sub(from).normalize();
+      const from=muzzle(c,new T.Vector3(Math.sin(c.yaw),0,Math.cos(c.yaw)));
+      const base=new T.Vector3(q.x,q.y+.6+Math.random()*(1.1-.45*(c.target.ch||0)),q.z).sub(from).normalize();
       const sp=(bw.spread+d*(w.scope?.0004:.0013))*(c.target.isPlayer?1.35:1)*D().sp,dm=w.dmg*.38*(c.dmgT>0?1.5:1);
       shoot(c,from,base,w,dm,sp)}
   }else if(c.goal){
@@ -1131,7 +1136,7 @@ function playerUpdate(dt){
     if(c.coolT<=0){heat[c.w]+=w.heat*(1-.12*lv[c.w])*(perks.cool?.5:1)*(pap[c.w]?.6:1);if(heat[c.w]>=1){heat[c.w]=1;hot[c.w]=true;charge=0;tone('sawtooth',400,80,.4,.15)}}
     const fp=aimT>.5||camClose;
     const tgt=w.rocket||w.homing?cam.position.clone().addScaledVector(d,aimDist(cam.position,d,fp?.6:Math.min(4,camBack))):aimTarget(d,fp?.6:Math.min(4,camBack));
-    const from=fp?cam.position.clone().addScaledVector(d,.8).add(new T.Vector3(0,-.12,0)):new T.Vector3(p.x+fx*.75-rx*.05,p.y+1.4,p.z+fz*.75-rz*.05);
+    const from=fp?cam.position.clone().addScaledVector(d,.8).add(new T.Vector3(0,-.12,0)):muzzle(c,d);
     const base=tgt.sub(from).normalize(),spr=aimT>.5?w.aimSpread:w.spread,dm=w.dmg*(1+.2*lv[c.w])*(c.dmgT>0?1.5:1)*(pap[c.w]?2:1);
     shoot(c,from,base,w,dm,spr);
     vmKick=w.rocket||w.scope||w.pel>1||w.kind==='rail'?.09:w.kind==='freeze'?.005:.03;
