@@ -1357,39 +1357,35 @@ function netEv(d){if(NET.host&&NET.st==='play')NET.ev.push({t:now,d:[++NET.evOut
 function netDropChar(c){if(c.veh)exitVeh(c);scene.remove(c.g);const i=chars.indexOf(c);if(i>=0)chars.splice(i,1)}
 
 // ---- connection and lobby ----
-// On a normal website (GitHub Pages) there is no claude.ai room, so phones connect straight to each other with PeerJS.
-// The host's phone is the hub: everyone sends it their state, and it passes everyone's state on to everyone else.
-function p2pRoom(){const me={peer:'',sameTab:true,kind:'user',presence:{}},others=new Map(),subs=new Set(),conns=new Map();let peer=null,hostConn=null,isHost=false;
+// On a normal website (GitHub Pages) there is no claude.ai room, so phones talk through a free public relay server (MQTT over a secure
+// web connection). That works on mobile data and most Wi-Fi, where direct phone-to-phone links are often blocked.
+// Each phone posts its whole state to its own channel under the game code, and listens to everyone else's.
+const RELAY='wss://broker.emqx.io:8084/mqtt';
+function relayRoom(){const me={peer:'',sameTab:true,kind:'user',presence:{}},others=new Map(),subs=new Set();let cli=null,base='',pubT=0,lastPub=0,beat=0,gen=0;
   const fire=()=>{for(const f of subs)try{f()}catch(e){}};
   const apply=(o,patch)=>{for(const k in patch){if(patch[k]===null)delete o[k];else o[k]=patch[k]}};
-  const toAll=(m,skip)=>{for(const [id,c] of conns)if(id!==skip&&c.open)try{c.send(m)}catch(e){}};
-  const ice=()=>({});
-  function close(){try{if(peer)peer.destroy()}catch(e){}peer=null;hostConn=null;conns.clear();others.clear();isHost=false;me.peer='';fire()}
-  function onGuest(c){c.on('open',()=>{conns.set(c.peer,c);others.set(c.peer,{peer:c.peer,sameTab:false,kind:'user',presence:{}});
-      c.send({t:'all',me:c.peer,list:[{id:me.peer,p:me.presence},...[...others.values()].filter(o=>o.peer!==c.peer).map(o=>({id:o.peer,p:o.presence}))]});fire()});
-    c.on('data',m=>{if(!m||typeof m!=='object'||m.t!=='p'||!m.patch||typeof m.patch!=='object')return;let o=others.get(c.peer);if(!o){o={peer:c.peer,sameTab:false,kind:'user',presence:{}};others.set(c.peer,o);conns.set(c.peer,c)}apply(o.presence,m.patch);toAll({t:'p',id:c.peer,patch:m.patch},c.peer);fire()});
-    const gone=()=>{if(!conns.has(c.peer))return;conns.delete(c.peer);others.delete(c.peer);toAll({t:'x',id:c.peer});fire()};c.on('close',gone);c.on('error',gone)}
-  const api={peers:()=>[me,...others.values()],onPeers(fn){subs.add(fn);return ()=>subs.delete(fn)},
-    async presence(patch){apply(me.presence,patch);if(isHost)toAll({t:'p',id:me.peer,patch});else if(hostConn&&hostConn.open)try{hostConn.send({t:'p',patch})}catch(e){}},
-    async leave(){},close,
-    host(code){close();return new Promise(res=>{let done=false;const end=v=>{if(!done){done=true;res(v)}};
-      peer=new Peer('stickfront-'+code,ice());isHost=true;
-      peer.on('open',id=>{me.peer=id;end('ok')});peer.on('connection',onGuest);
-      peer.on('error',e=>{if(!done){end(e&&e.type==='unavailable-id'?'taken':'fail');close()}});
-      peer.on('disconnected',()=>{try{peer&&!peer.destroyed&&peer.reconnect()}catch(e){}});setTimeout(()=>{if(!done){end('fail');close()}},15000)})},
-    join(code){close();return new Promise(res=>{let done=false;const end=v=>{if(!done){done=true;res(v)}};peer=new Peer(ice());
-      peer.on('open',id=>{me.peer=id;const c=peer.connect('stickfront-'+code,{reliable:true});hostConn=c;
-        c.on('open',()=>end('ok'));c.on('error',()=>{if(!done){end('blocked');close()}});
-        c.on('data',m=>{if(!m||typeof m!=='object')return;
-          if(m.t==='all'&&Array.isArray(m.list)){others.clear();for(const o of m.list)if(o&&typeof o.id==='string'&&o.id!==me.peer)others.set(o.id,{peer:o.id,sameTab:false,kind:'user',presence:o.p&&typeof o.p==='object'?o.p:{}});try{c.send({t:'p',patch:me.presence})}catch(e){}}
-          else if(m.t==='p'&&typeof m.id==='string'&&m.id!==me.peer&&m.patch&&typeof m.patch==='object'){let o=others.get(m.id);if(!o){o={peer:m.id,sameTab:false,kind:'user',presence:{}};others.set(m.id,o)}apply(o.presence,m.patch)}
-          else if(m.t==='x'&&typeof m.id==='string')others.delete(m.id);fire()});
-        c.on('close',()=>{others.clear();fire()})});
-      peer.on('error',e=>{if(!done){const t=e&&e.type;end(t==='peer-unavailable'?'none':t==='webrtc'||t==='negotiation-failed'?'blocked':me.peer?'blocked':'fail');close()}});setTimeout(()=>{if(!done){end(me.peer?'blocked':'fail');close()}},20000)})}};
-  return api}
-function loadPeerJs(){return new Promise(res=>{if(typeof Peer!=='undefined')return res(true);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';sc.onload=()=>res(typeof Peer!=='undefined');sc.onerror=()=>res(false);document.head.append(sc)})}
+  function pub(){pubT=0;if(!cli||!cli.connected)return;lastPub=performance.now();try{cli.publish(base+me.peer,JSON.stringify({s:me.presence}),{qos:0})}catch(e){}}
+  function close(){clearInterval(beat);beat=0;if(cli){try{cli.publish(base+me.peer,JSON.stringify({bye:1}),{qos:0});cli.end(false)}catch(e){}}cli=null;others.clear();me.peer='';fire()}
+  function open(code){close();gen++;base='stickfront/v1/'+code+'/';me.peer='p'+Math.random().toString(36).slice(2,10);
+    return new Promise(res=>{let done=false;const end=v=>{if(!done){done=true;res(v)}};
+      try{cli=mqtt.connect(RELAY,{protocolVersion:5,clean:true,keepalive:20,reconnectPeriod:2000,connectTimeout:12000,clientId:'sf_'+me.peer,
+        will:{topic:base+me.peer,payload:JSON.stringify({bye:1}),qos:0,retain:false}})}catch(e){end(false);return}
+      cli.on('connect',()=>{cli.subscribe(base+'+',{qos:0,nl:true},err=>{if(err){end(false);return}pub();end(true)})});
+      cli.on('error',()=>{if(!done){end(false);close()}});
+      cli.on('message',(topic,buf)=>{const id=topic.slice(base.length);if(!id||id===me.peer||id.length>24)return;let m;try{m=JSON.parse(buf.toString())}catch(e){return}
+        if(!m||typeof m!=='object')return;if(m.bye){if(others.delete(id))fire();return}
+        if(!m.s||typeof m.s!=='object')return;let o=others.get(id);if(!o){o={peer:id,sameTab:false,kind:'user',presence:{}};others.set(id,o)}o.presence=m.s;o.seen=performance.now();fire()});
+      beat=setInterval(()=>{const t=performance.now();if(t-lastPub>1800)pub();let ch=false;for(const [id,o] of others)if(t-o.seen>8000){others.delete(id);ch=true}if(ch)fire()},1000);
+      setTimeout(()=>{if(!done){end(false);close()}},14000)})}
+  return {peers:()=>[me,...others.values()],onPeers(fn){subs.add(fn);return ()=>subs.delete(fn)},
+    async presence(patch){apply(me.presence,patch);if(!pubT)pubT=setTimeout(pub,0)},async leave(){},close,
+    async host(code){return await open(code)?'ok':'fail'},
+    async join(code){const ok=await open(code),g=gen;if(!ok)return 'fail';const t0=performance.now();
+      while(performance.now()-t0<10000){if(gen!==g)return 'stale';if([...others.values()].some(o=>o.presence.g&&o.presence.gc===code))return 'ok';if(!cli)return 'fail';await new Promise(r=>setTimeout(r,250))}
+      if(gen!==g)return 'stale';close();return 'none'}}}
+function loadRelayLib(){return new Promise(res=>{if(typeof mqtt!=='undefined')return res(true);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js';sc.onload=()=>res(typeof mqtt!=='undefined');sc.onerror=()=>res(false);document.head.append(sc)})}
 (async()=>{let r=null;const inClaude=typeof claude!=='undefined'&&claude&&claude.use;try{if(inClaude)r=await claude.use('room')}catch(e){r=null}
-  if(!r&&!inClaude&&await loadPeerJs()){r=p2pRoom();NET.p2p=true}
+  if(!r&&!inClaude&&await loadRelayLib()){r=relayRoom();NET.p2p=true}
   if(!r){NET.status='off';onlineRender();return}
   NET.room=r;NET.status='ok';r.onPeers(()=>netLobby(),()=>{NET.status='off';onlineRender()});netLobby();onlineRender()})();
 function netLobby(){if(!NET.room)return;const ads=[];
@@ -1397,14 +1393,14 @@ function netLobby(){if(!NET.room)return;const ads=[];
     ads.push({peer:p.peer,c:a.c,n:String(a.n||'Someone').slice(0,20),m:String(a.m||'').slice(0,20),mp:String(a.mp||'').slice(0,20),k:num(a.k)|0,st:String(a.st||''),v:String(a.v||'').slice(0,10)})}
   NET.ads=ads;if(!NET.on&&!$('online').hidden){if($('olStatus'))$('olStatus').textContent=statusText();onlineRender()}}
 async function netJoinRoom(){NET.gr=NET.room;let u=null;try{u=NET.gr.onPeers(()=>netGame(),()=>{})}catch(e){}NET.unsub=typeof u==='function'?u:null;NET.chkT=1;NET.hostSeen=performance.now()}
-async function netHost(){if(!NET.room||NET.on)return;NET.msg='';NET.code=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0');
-  if(NET.p2p){NET.msg='Setting up your game…';NET.vkey='';onlineRender();let r='taken';for(let i=0;i<3&&r==='taken';i++){r=await NET.room.host(NET.code);if(r==='taken')NET.code=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0')}
+async function netHost(){if(!NET.room||NET.on||NET.busy)return;NET.msg='';NET.code=Math.floor(Math.random()*36**5).toString(36).padStart(5,'0');
+  if(NET.p2p){NET.busy=true;NET.msg='Setting up your game…';NET.vkey='';onlineRender();const r=await NET.room.host(NET.code);NET.busy=false;
     NET.msg='';if(r!=='ok'){NET.msg='Couldn\'t set up a game. Check your internet connection and try again.';NET.vkey='';onlineRender();return}}
   Object.assign(NET,{on:true,host:true,cl:false,gid:0,st:'lobby',win:'',players:[],lastSent:'',lastAd:'',ev:[],seen:new Map(),allRd:false,note:''});showOnline();
   await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm});NET.sendT=0;NET.adT=0;onlineRender()}
-async function netJoin(a){if(!NET.room||NET.on)return;NET.msg='';NET.code=a.c;
-  if(NET.p2p){NET.msg='Connecting to your friend…';NET.vkey='';onlineRender();const r=await NET.room.join(a.c);NET.msg='';
-    if(r!=='ok'){NET.msg=r==='none'?`No game found with the code ${a.c.toUpperCase()}. Check the code. Your friend has to host from this same website link (not from the Claude app), and stay on the lobby screen with the phone unlocked.`:r==='blocked'?'Found your friend\'s game, but couldn\'t connect to their phone. Some Wi-Fi networks block game connections. Try turning off Wi-Fi on one phone to use mobile data, then try again.':'Couldn\'t reach the game server. Check your internet connection and try again.';NET.vkey='';onlineRender();return}}
+async function netJoin(a){if(!NET.room||NET.on||NET.busy)return;NET.msg='';NET.code=a.c;
+  if(NET.p2p){NET.busy=true;NET.msg='Connecting to your friend…';NET.vkey='';onlineRender();const r=await NET.room.join(a.c);NET.busy=false;if(r==='stale')return;NET.msg='';
+    if(r!=='ok'){NET.msg=r==='none'?`No game found with the code ${a.c.toUpperCase()}. Check the code. Your friend has to host from this same website link (not from the Claude app), and stay on the lobby screen with the phone unlocked.`:'Couldn\'t reach the game server. Check your internet connection and try again. If you\'re on Wi-Fi, try mobile data.';NET.vkey='';onlineRender();return}}
   Object.assign(NET,{on:true,cl:true,host:false,gid:0,myLife:0,myNid:0,hostName:a.n,players:[],gview:null,st:'lobby',shots:[],rd:false,joinT:performance.now()});showOnline();
   await netJoinRoom();gp({gc:NET.code,n:myName,tm:NET.tm,rd:0});netGame();onlineRender()}
 function netLeave(msg){const g=NET.gr;if(NET.unsub){try{NET.unsub()}catch(e){}NET.unsub=null}

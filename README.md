@@ -14,7 +14,7 @@ Open `index.html` in a browser.
 2. Turn on Pages: Settings → Pages → Source: Deploy from a branch → Branch: `main`, folder `/ (root)` → Save.
 3. After a minute or two the game is at `https://gill48noahzjg.github.io/Stickfront/`. Send that link to your friends.
 
-On the website, phones connect straight to each other with [PeerJS](https://peerjs.com) (its free public server sets up the connection, and its free relay helps phones on mobile data). Games don't show up in a list there: the host taps **Host a game** and texts the code, and friends type it under **Join with a code**.
+On the website, phones talk through the free public [EMQX MQTT relay](https://www.emqx.com/en/mqtt/public-mqtt5-broker) over a secure web connection, so it works on mobile data and most Wi-Fi. Games don't show up in a list there: the host taps **Host a game** and texts the code, and friends type it under **Join with a code**. The relay is public, so don't put anything private in your player name.
 
 It's built for a phone held sideways, and it also works with a mouse and keyboard.
 
