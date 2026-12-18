@@ -1,6 +1,6 @@
 # Stickfront
 
-**Play it:** https://stickfront.onrender.com (also at https://gill48noahzjg.github.io/Stickfront/)
+**Play it:** https://stickfront.onrender.com (also at https://gill48noahzjg.github.io/Stickfront/). Updates automatically with every change.
 
 
 A 3D stickman battlefield shooter, inspired by Star Wars Battlefront. Blue stickmen against red stickmen, with blaster bolts. Stickmen who get knocked out fall over and vanish in a puff of dust.
