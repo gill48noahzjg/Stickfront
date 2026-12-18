@@ -18,6 +18,9 @@ canvas{display:block;touch-action:none}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 3px #000;touch-action:none}
 #touch,.tb,.wp{touch-action:none}
 #tl{position:absolute;top:calc(8px + var(--st));left:calc(10px + var(--sl));display:grid;gap:4px;justify-items:start;max-width:46vw}
+#pauseB{width:44px;height:36px;border-radius:12px;border:0;background:rgba(20,10,5,.6);color:#fff;font:700 15px system-ui,sans-serif;letter-spacing:-2px;pointer-events:auto;touch-action:manipulation}
+#pauseM{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(12,7,4,.72);padding:16px}#pauseM[hidden]{display:none}
+#pauseM .card{display:grid;gap:12px;justify-items:center;text-align:center;max-width:420px}#pauseM h1{margin:0;font-size:44px}#pauseM p{margin:0;opacity:.9}#pauseM .btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #tix{display:flex;align-items:center;gap:6px;background:rgba(20,10,5,.55);padding:4px 10px;border-radius:12px}
 .tk{font-size:20px;min-width:2ch;text-align:center}
 #tb{color:#8fbcff}#tr{color:#ff8a80}
@@ -81,6 +84,7 @@ canvas{display:block;touch-action:none}
 </style>
 <div id="hud">
   <div id="tl">
+    <button id="pauseB" aria-label="Pause">❚❚</button>
     <div id="dhud"><span id="rnd"></span><span id="pts"></span></div>
     <div id="shadowTag" style="display:none"></div><div id="tix"><span class="tk" id="tb">150</span><span id="posts"><span class="post" id="pA">A</span><span class="post" id="pB">B</span><span class="post" id="pC">C</span></span><span id="mid"></span><span class="tk" id="tr">150</span></div>
     <div class="bar"><div id="hpfill"></div></div><div class="bar" id="shbar"><div id="shfill"></div></div>
@@ -98,6 +102,7 @@ canvas{display:block;touch-action:none}
   <div id="dead"></div>
   <div id="hint">Click to lock the mouse · Right-click to aim · G grenade · Q swap weapon</div>
 </div>
+<div id="pauseM" hidden><div class="card"><h1 id="pauseT">PAUSED</h1><p id="pauseN"></p><div class="btns"><button class="big" id="resumeB">Resume</button><button class="big alt" id="pmenuB">Back to menu</button></div></div></div>
 <div id="touch"><div id="stick"><div id="knob"></div></div><div class="tb" id="jump">JUMP</div><div class="tb" id="aim">AIM</div><div class="tb" id="use">ENTER</div><div class="tb" id="nade">NADE<br><span id="nadeN">3</span></div><div class="tb" id="fire">FIRE</div></div>
 <div id="rot"><div><svg viewBox="0 0 90 90"><rect x="28" y="8" width="34" height="62" rx="6" fill="none" stroke="#fff" stroke-width="4"/><path d="M72 58a30 30 0 0 1-22 22" fill="none" stroke="#3d8bff" stroke-width="4"/><path d="M48 74l4 8 6-6" fill="none" stroke="#3d8bff" stroke-width="4"/></svg><p style="font-size:22px;margin:0">Turn your phone sideways</p><p style="opacity:.7;font-family:system-ui;margin:6px 0 0">The battle pauses until you do.</p></div></div>
 <div id="load">Building the map…</div>
@@ -232,7 +237,7 @@ let world=new T.Group();scene.add(world);
 let boxes=[],bushes=[],PADS=[],spots=[],SPOTS=[],curMap=null,vehicles=[],VEHP=[];
 const cells=new Map();const ck=(i,j)=>i*1000+j;
 const cellAt=(x,z)=>cells.get(ck(Math.floor((x+138)/3),Math.floor((z+138)/3)));
-let MS=60,RSEED=1,curSeed=0;const SIZES={small:60,medium:85,large:115};
+let MS=60,RSEED=1,RTHEME=-1,curSeed=0;const SIZES={small:60,medium:85,large:115};
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const L=c=>new T.MeshLambertMaterial({color:c});
 const FL=c=>new T.MeshLambertMaterial({color:c,flatShading:true});
@@ -387,7 +392,7 @@ const MAPS={
    return {bushN:56,bushMats:[FL(0x3b7a2a),FL(0x2f6324),FL(0x4f8c35)],bushScale:1.1}}},
  random:{name:'Random',desc:'A brand-new battlefield every battle, in a random look: sunset dunes, noon badlands, dusk canyon, misty jungle or green highlands. Bunkers, trenches, towers and cover are placed in mirrored pairs, so both teams get a fair half.',
   sky:0xe9a06c,fog:[30,135],hemi:[0xffe2c0,0x6b4a2e,.8],sun:[0xfff0d8,.85],th:null,
-  prep(){seed=RSEED%2147483646+1;rnd();const th=THEMES[(rnd()*THEMES.length)|0];this.th=th;Object.assign(this,{sky:th.sky,fog:th.fog,hemi:th.hemi,sun:th.sun})},
+  prep(){seed=RSEED%2147483646+1;rnd();const ti=(rnd()*THEMES.length)|0,th=THEMES[RTHEME>=0&&RTHEME<THEMES.length?RTHEME:ti];this.th=th;Object.assign(this,{sky:th.sky,fog:th.fog,hemi:th.hemi,sun:th.sun})},
   build(){const J=this.th.J;SPOTS=[];
    // underground: bunkers and trenches, each mirrored onto the other half
    const BK=["^...","^...","####","#oo#","####","...v","...v"],TR=["^......","oooo...","...o...","...ooo.",".....o.",".....v."],
@@ -474,7 +479,7 @@ function genArea(J,inner){const area=(MS*MS-inner*inner)/3600;
 let grid=[];const GS=8,GN=37;
 const gi=v=>clamp(Math.floor((v+148)/GS),0,GN-1);
 const near=(x,z)=>grid[gi(x)+GN*gi(z)];
-function buildMap(name,size,rs){MS=MAPS[name].hold?60:(size||60);if(name==='random'){RSEED=rs||1+Math.floor(Math.random()*2e9);curSeed=RSEED}
+function buildMap(name,size,rs,theme){MS=MAPS[name].hold?60:(size||60);if(name==='random'){RSEED=rs||1+Math.floor(Math.random()*2e9);curSeed=RSEED;RTHEME=theme??-1}
   scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==UB&&o.geometry.type==='BufferGeometry')o.geometry.dispose()});
   world=new T.Group();scene.add(world);boxes=[];bushes=[];PADS=[];vehicles=[];VEHP=[];dinoObjs=[];dinoCols=[];dinoBars=[];INTER=[];EXITS=[];DINOP=[];crate=null;papRing=null;BLD=null;ENTRIES=[];DOORS=[];NAV=null;for(const c of chars){c.veh=null;c.wantVeh=null}spots.forEach(s=>s.g&&scene.remove(s.g));spots=[];cells.clear();seed=name==='desert'?11:29;
   const m=MAPS[name];curMap=name;placePosts(name==='random');if(m.prep)m.prep();
@@ -1472,8 +1477,8 @@ function switchMap(name){$('load').style.display='grid';setTimeout(()=>{buildMap
 function deploy(cfg){cfg=cfg||spCfg();
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
   if(isTouch){try{const fs=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fs&&fs.then)fs.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(_){}}
-  const hs=cfg.mode==='dino'&&cfg.arena==='hold',mp=hs?cfg.hmap:cfg.map,ms=hs?60:SIZES[cfg.size]||60;if(mp==='random'&&!cfg.seed)cfg.seed=1+Math.floor(Math.random()*2e9);
-  if(curMap!==mp||MS!==ms||mp==='random'&&curSeed!==cfg.seed)buildMap(mp,ms,cfg.seed);if(mp==='random')setTimeout(()=>toast(`Random map: ${MAPS.random.th.n}`,0xffd23f),600);
+  const hs=cfg.mode==='dino'&&cfg.arena==='hold',mp=hs?cfg.hmap:cfg.map,ms=hs?60:SIZES[cfg.size]||60;if(mp==='random'&&!cfg.seed){cfg.seed=1+Math.floor(Math.random()*2e9);let t;do t=(Math.random()*THEMES.length)|0;while(t===S.lastTheme);cfg.theme=t;S.lastTheme=t;save()}
+  if(curMap!==mp||MS!==ms||mp==='random'&&curSeed!==cfg.seed)buildMap(mp,ms,cfg.seed,cfg.theme);if(mp==='random')setTimeout(()=>toast(`Random map: ${MAPS.random.th.n}`,0xffd23f),600);
   const sh=cfg.mode==='shadow';ghost(player,false);
   const ffa=cfg.mode==='ffa';G={mode:cfg.mode,diff:cfg.diff,ups:cfg.mode==='dino'||sh?0:cfg.ups,jet:hs||sh?0:cfg.jet,hold:hs&&!!BLD,nades:sh?0:cfg.nades,kills:ffa?cfg.fkills||20:cfg.kills,rounds:cfg.rounds||5};
   if(BLD)resetHoldout();
@@ -1498,8 +1503,19 @@ function deploy(cfg){cfg=cfg||spCfg();
   over.style.display='none';hud.style.display='block';deadEl.style.display='none';if(isTouch){touchUI.style.display='block';stickHome()}
   if(!isTouch)try{const r=R.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}
 }
+// Pause: alone, the game freezes; online the battle keeps going, so the menu offers leaving (or, for the host, ending the battle).
+let userPause=false;
+function openPause(){if(state!=='play'&&state!=='dead')return;userPause=true;for(const k in keys)keys[k]=false;setAim(false);if(document.exitPointerLock&&locked)document.exitPointerLock();
+  $('pauseT').textContent=NET.on?'MENU':'PAUSED';
+  $('pauseN').textContent=NET.host?'The battle keeps going while this is open. Back to lobby ends the battle for everyone.':NET.cl?'The battle keeps going while this is open.':'';
+  $('pmenuB').textContent=NET.host?'Back to lobby':NET.cl?'Leave game':'Back to menu';$('pauseM').hidden=false}
+function closePause(){userPause=false;$('pauseM').hidden=true}
+$('pauseB').onclick=e=>{e.stopPropagation();openPause()};$('pauseB').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+$('resumeB').onclick=()=>closePause();$('pauseM').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});$('pauseM').addEventListener('touchend',e=>e.stopPropagation(),{passive:true});
+$('pmenuB').onclick=()=>{closePause();if(NET.host){toMenu();NET.st='lobby';NET.win='';NET.sendT=0;netAd();showOnline()}else if(NET.cl)netLeave();else{toMenu();$('end').hidden=true;$('setup').hidden=false;renderSetup()}};
+addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP'){if(!$('pauseM').hidden)closePause();else if(state==='play'||state==='dead')openPause()}});
 $('go').onclick=()=>NET.host?netStart():deploy();$('again').onclick=()=>NET.host?netStart():deploy();
-function toMenu(){state='menu';ghost(player,false);$('shadowTag').style.display='none';for(const c of chars)c.hid=false;G={mode:'conquest',diff:1,ups:1,jet:1};showPosts(!MAPS[curMap].hold);setDinoWorld(false);if(BLD)resetHoldout();for(const v of vehicles){v.off=false;v.g.visible=true;v.tp=null;v.rnid=0}attract();NET.px.clear();NET.pup.clear();NET.dx.clear();player.g.visible=false;player.alive=false;player.dead=9;
+function toMenu(){state='menu';closePause();ghost(player,false);$('shadowTag').style.display='none';for(const c of chars)c.hid=false;G={mode:'conquest',diff:1,ups:1,jet:1};showPosts(!MAPS[curMap].hold);setDinoWorld(false);if(BLD)resetHoldout();for(const v of vehicles){v.off=false;v.g.visible=true;v.tp=null;v.rnid=0}attract();NET.px.clear();NET.pup.clear();NET.dx.clear();player.g.visible=false;player.alive=false;player.dead=9;
   if(document.exitPointerLock&&locked)document.exitPointerLock();setAim(false);vm.visible=false;cam.fov=baseFov;cam.updateProjectionMatrix();hud.style.display='none';touchUI.style.display='none';over.style.display='block';over.scrollTop=0}
 $('change').onclick=()=>{toMenu();$('end').hidden=true;if(NET.host){NET.st='lobby';NET.win='';showOnline()}else{$('setup').hidden=false;renderSetup()}};
 function endGame(title,text,w){
@@ -1627,7 +1643,7 @@ function netBuy(c,it){if(!it||!c.alive)return false;const p=c.g.position;if(Math
   if(it.shared){if(it.on&&!it.on())return false;const cost=it.cost();if(cost===null||(c.pts|0)<cost)return false;c.pts-=cost;it.act();return true}
   const cost=it.price|0;if(!cost||(c.pts|0)<cost)return false;c.pts-=cost;if(it.perk){c.perks[it.perk]=true;if(it.perk==='tough'){c.maxhp=200;c.hp=200}}return true}
 function netG(){const lob=NET.st==='lobby',c=lob?spCfg():NET.cfg;
-  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,size:c.size,seed:c.seed,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds,fb:c.fb,fkills:c.fkills,bb:c.bb,rb:c.rb}}
+  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,size:c.size,seed:c.seed,theme:c.theme,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds,fb:c.fb,fkills:c.fkills,bb:c.bb,rb:c.rb}}
 function netSnap(){const r=v=>Math.round(v*10),h=v=>Math.round((v||0)*100);
   return {c:chars.filter(o=>!o.dino).map(o=>{const p=o.g.position;return [o.nid,o.team==='r'?1:(o.team||'')[0]==='f'?2:0,o.ni===undefined?-1:o.ni,r(p.x),r(p.y),r(p.z),h(o.yaw),h(o.pitch),Math.max(0,Math.ceil(o.hp)),
       (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0)|(o.hid?32:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0),o.tpn|0,G.mode==='dino'?(o.isPlayer?pts:o.pts|0):0,o.kills|0]}),
@@ -1651,7 +1667,7 @@ function netAd(){if(!NET.room||!NET.host)return;const lob=NET.st==='lobby',c=lob
 // ---- guest side ----
 function netCfgSafe(g){if(!['conquest','deathmatch','survival','dino','shadow','ffa'].includes(g.mode)||!MAPS[g.map]||MAPS[g.map].hold)return null;const dino=g.mode==='dino';
   const n=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?clamp(Math.round(v),a,b):d};
-  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5,size:SIZES[g.size]?g.size:'small',seed:n(g.seed,1,2e9,0),fkills:[10,20,30,50].includes(+g.fkills)?+g.fkills:20,fb:n(g.fb,0,15,0),bb:n(g.bb,0,15,0),rb:n(g.rb,0,15,0)}}
+  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5,size:SIZES[g.size]?g.size:'small',seed:n(g.seed,1,2e9,0),theme:n(g.theme,0,4,0),fkills:[10,20,30,50].includes(+g.fkills)?+g.fkills:20,fb:n(g.fb,0,15,0),bb:n(g.bb,0,15,0),rb:n(g.rb,0,15,0)}}
 function netFromHost(pr){const g=pr.g;NET.hostName=String(g.hn||'Host').slice(0,20);NET.coop=!!g.coop;if(pr.s)NET.hostUpd=performance.now();NET.st=String(g.st);NET.gview=g;
   NET.names=pr.nm&&typeof pr.nm==='object'?pr.nm:{};const pm=pr.pm&&typeof pr.pm==='object'?pr.pm:{};NET.myNid=num(pm[NET.myPeer])||0;
   const ev=Array.isArray(pr.ev)?pr.ev:[];
@@ -1907,7 +1923,8 @@ function loop(t){
   const playing=state==='play'||state==='dead';
   const paused=isTouch&&playing&&innerHeight>innerWidth;
   rot.style.display=paused?'grid':'none';
-  if(paused){R.render(scene,cam);return}
+  if(paused||userPause&&playing&&!NET.on){R.render(scene,cam);return}
+  if(userPause&&!playing)closePause();
   now+=dt;
   for(const c of chars){
     if(c.alive){timers(c,dt);if(c.isPlayer)playerUpdate(dt);else if(c.remote||c.proxy)netMover(c,dt);else if(c.dino)dinoAI(c,dt);else bot(c,dt)}

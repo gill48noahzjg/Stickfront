@@ -18,10 +18,14 @@ On the website, phones talk through the free public [EMQX MQTT relay](https://ww
 
 It's built for a phone held sideways, and it also works with a mouse and keyboard.
 
+## Pause
+
+Tap the pause button in the top-left corner (or press Escape or P on a computer). Playing alone, the game freezes and you can resume or go back to the menu. Online, the battle keeps going: guests can leave, and the host can go back to the lobby, which ends the battle for everyone.
+
 ## Maps
 
 - **Map size:** Small (the original, about 120 m across), Medium (about 170 m) or Large (about 230 m). On Desert and Jungle, bigger sizes keep the hand-made middle and add generated outskirts with towers, jump pads, walls, cover and extra pickups. Holdout buildings are always Small.
-- **Random:** a brand-new battlefield every battle, in one of five looks (Sunset Dunes, Noon Badlands, Dusk Canyon, Misty Jungle, Green Highlands). Bunkers, trenches, towers, walls, trees and cover are placed in mirrored pairs so both teams get a fair half. Online, everyone gets the same map because the host shares the map's seed.
+- **Random:** a brand-new battlefield every battle (and never the same look twice in a row), in one of five looks (Sunset Dunes, Noon Badlands, Dusk Canyon, Misty Jungle, Green Highlands). Bunkers, trenches, towers, walls, trees and cover are placed in mirrored pairs so both teams get a fair half. Online, everyone gets the same map because the host shares the map's seed.
 
 ## Sound
 
