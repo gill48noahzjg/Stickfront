@@ -112,13 +112,48 @@ canvas{display:block;touch-action:none}
 #over{position:fixed;inset:0;background:linear-gradient(180deg,rgba(30,12,8,.55),rgba(30,12,8,.9) 45%);overflow-y:scroll;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 calc(14px + var(--sr)) calc(16px + var(--sb)) calc(14px + var(--sl))}
 .panel{max-width:960px;margin:0 auto}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;position:sticky;top:0;z-index:2;padding:calc(10px + var(--st)) 0 10px;background:linear-gradient(180deg,rgba(30,12,8,.95) 70%,rgba(30,12,8,0))}
-.scrollhint{font:12px system-ui,sans-serif;opacity:.7;text-align:center;margin:-4px 0 8px}
+.scrollhint{display:none}
+/* picture cards for game type and map */
+.seg.cards,.seg.mcards{display:grid;gap:8px;background:none;padding:0;margin:2px 0 8px}
+.seg.cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.seg.cards button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:1px;align-items:center;text-align:left;padding:10px;min-height:62px;border-radius:14px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.08);transition:transform .12s,border-color .12s,background .12s}
+.seg.cards .ic{grid-row:1/3;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--ac);background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--ac) 22%,transparent)}
+.seg.cards .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.seg.cards b{font:15px 'Russo One',system-ui,sans-serif;font-weight:400;align-self:end}
+.seg.cards small{font:12px/1.25 system-ui,sans-serif;opacity:.72;align-self:start}
+.seg.cards button[aria-pressed=true]{background:rgba(61,139,255,.25);background:color-mix(in srgb,var(--ac) 24%,rgba(0,0,0,.35));border-color:var(--ac);box-shadow:0 8px 22px -10px var(--ac)}
+.seg.cards button[aria-pressed=true] .ic{background:var(--ac);color:#1a0d08}
+.seg.cards button:active,.seg.mcards button:active{transform:scale(.97)}
+.seg.mcards{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.seg.mcards button{position:relative;height:86px;padding:0;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.1);background:#2a1a12}
+.seg.mcards svg{position:absolute;inset:0;width:100%;height:100%}
+.seg.mcards b{position:absolute;left:8px;bottom:6px;font:15px 'Russo One',system-ui,sans-serif;font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.seg.mcards button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--blue),0 8px 20px -8px rgba(0,0,0,.8)}
+.seg.mcards button[aria-pressed=true]::after{content:'✓';position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font:13px system-ui,sans-serif}
+.wide{grid-column:1/-1}
+details.more{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:0 12px}
+details.more summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;min-height:48px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary b{font:15px 'Russo One',system-ui,sans-serif;font-weight:400;color:#ffd7b0}
+details.more summary small{flex:1;font:12px system-ui,sans-serif;opacity:.7;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.more summary::after{content:'';width:9px;height:9px;border-right:2px solid #ffd7b0;border-bottom:2px solid #ffd7b0;transform:rotate(45deg);margin:-4px 4px 0;transition:transform .15s}
+details.more[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+details.more[open]{padding-bottom:8px}
+details.htp{margin-top:14px}details.htp .help{margin:0 0 6px;text-align:left}
+/* deploy bar that stays at the bottom */
+.dock{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:14px 2px calc(12px + var(--sb));background:linear-gradient(0deg,rgba(26,11,7,.98) 72%,rgba(26,11,7,0))}
+.dock .sum{flex:1;min-width:0;display:grid;line-height:1.25}
+.dock .sum b{font:16px 'Russo One',system-ui,sans-serif;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock .sum span{font:12px system-ui,sans-serif;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock .big{flex:none;font-size:22px;padding:12px 30px}
+#setup .head h1{font-size:clamp(28px,8vw,46px)}
+@media(max-width:560px){#setup .head{flex-wrap:nowrap}#setup .head h1{flex:1 1 auto}#setup .hb{flex:none}#setup .hb .big{flex:none;font-size:16px;padding:9px 16px}}
 h1{font-size:clamp(30px,7vmin,54px);line-height:1;margin:0;letter-spacing:.02em;text-shadow:0 4px 0 #000,0 0 30px rgba(255,180,120,.4)}
-h2{font-size:15px;margin:0 0 8px;color:#ffd7b0;font-weight:400}
+h2{font-size:16px;margin:0 0 10px;color:#ffd7b0;font-weight:400}
 h2 span{font-family:system-ui,sans-serif;font-size:13px;opacity:.7}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
 @media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}}
-section{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px}
+section{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0}
 .row label{font-size:14px;white-space:nowrap}
 .seg{display:flex;background:rgba(255,255,255,.08);border-radius:10px;padding:2px;flex-wrap:wrap}
@@ -176,33 +211,37 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div id="over">
  <div class="panel" id="hostBar" hidden></div>
  <div class="panel" id="setup">
-  <div class="head"><h1>STICKFRONT</h1><div class="hb"><button class="big alt" id="onl">Online</button><button class="big" id="go">Deploy</button></div></div>
-  <p class="scrollhint">Swipe up and down to see all the options</p>
+  <div class="head"><h1>STICKFRONT</h1><div class="hb"><button class="big alt" id="onl">Online</button></div></div>
   <div class="cols">
-   <section><h2>Battle</h2>
-    <div class="row"><label>Game type</label><div class="seg" id="sMode"></div></div>
+   <section><h2>Game type</h2>
+    <div class="seg" id="sMode"></div>
     <p class="desc" id="modeDesc"></p>
     <div class="row" id="rowArena"><label>Arena</label><div class="seg" id="sArena"></div></div>
-    <div class="row"><label>Map</label><div class="seg" id="sMap"></div></div>
+    <div class="row"><label>Difficulty</label><div class="seg" id="sDiff"></div></div>
+   </section>
+   <section><h2>Map</h2>
+    <div class="seg" id="sMap"></div>
     <div class="row" id="rowSize"><label>Map size</label><div class="seg" id="sSize"></div></div>
     <p class="desc" id="mapDesc"></p>
+   </section>
+   <section class="wide"><h2>Loadout <span>· pick 2 weapons</span></h2><div id="wcards"></div></section>
+   <details class="more wide"><summary><b>More options</b><small id="moreSum"></small></summary>
     <div class="row"><label>Your team</label><div class="step"><button data-s="blue" data-d="-1" aria-label="Fewer teammates">−</button><output id="oBlue"></output><button data-s="blue" data-d="1" aria-label="More teammates">+</button></div></div>
     <div class="row" id="rowRed"><label>Enemy team</label><div class="step"><button data-s="red" data-d="-1" aria-label="Fewer enemies">−</button><output id="oRed"></output><button data-s="red" data-d="1" aria-label="More enemies">+</button></div></div>
     <div class="row" id="rowDred"><label>Enemy stickmen</label><div class="step"><button data-s="dred" data-d="-1" aria-label="Fewer enemy stickmen">−</button><output id="oDred"></output><button data-s="dred" data-d="1" aria-label="More enemy stickmen">+</button></div></div>
     <div class="row" id="rowFb"><label>Bots</label><div class="step"><button data-s="fb" data-d="-1" aria-label="Fewer bots">−</button><output id="oFb"></output><button data-s="fb" data-d="1" aria-label="More bots">+</button></div></div>
     <div class="row" id="rowTix"><label id="lTix">Reinforcements</label><div class="seg" id="sTix"></div></div>
-    <div class="row"><label>Difficulty</label><div class="seg" id="sDiff"></div></div>
     <div class="row"><label>Grenades</label><div class="seg" id="sNades"></div></div>
     <div class="row" id="rowUps"><label>Pickups</label><div class="seg" id="sUps"></div></div>
     <div class="row" id="rowJet"><label>Jetpacks</label><div class="seg" id="sJet"></div></div>
-   </section>
-   <section><h2>Sound</h2>
+   </details>
+   <details class="more wide"><summary><b>Sound</b><small id="sndSum"></small></summary>
     <div class="row"><label>Music</label><div class="seg" id="sMus"></div></div>
     <div class="row"><label>Sound effects</label><div class="seg" id="sSfx"></div></div>
-   </section>
-   <section><h2>Loadout <span>· pick 2 weapons</span></h2><div id="wcards"></div></section>
+   </details>
   </div>
-  <p class="help" id="ctl"></p>
+  <details class="more wide htp"><summary><b>How to play</b></summary><p class="help" id="ctl"></p></details>
+  <div class="dock"><div class="sum"><b id="sumMode"></b><span id="sumMap"></span></div><button class="big" id="go">Deploy</button></div>
  </div>
  <div class="panel" id="end" hidden>
   <p id="res"></p><p class="tag" id="resTxt"></p>
@@ -391,7 +430,7 @@ const MAPS={
    edgeTrees()
    if(MS>60)genArea(true,66);
    return {bushN:56,bushMats:[FL(0x3b7a2a),FL(0x2f6324),FL(0x4f8c35)],bushScale:1.1}}},
- random:{name:'Random',desc:'A brand-new battlefield every battle, in a random look: sunset dunes, noon badlands, dusk canyon, misty jungle or green highlands. Bunkers, trenches, towers and cover are placed in mirrored pairs, so both teams get a fair half.',
+ random:{name:'Random',desc:'A brand-new battlefield every battle, with a random look. Both halves mirror each other, so it stays fair.',
   sky:0xe9a06c,fog:[30,135],hemi:[0xffe2c0,0x6b4a2e,.8],sun:[0xfff0d8,.85],th:null,
   prep(){seed=RSEED%2147483646+1;rnd();const ti=(rnd()*THEMES.length)|0,th=THEMES[RTHEME>=0&&RTHEME<THEMES.length?RTHEME:ti];this.th=th;Object.assign(this,{sky:th.sky,fog:th.fog,hemi:th.hemi,sun:th.sun})},
   build(){const J=this.th.J;SPOTS=[];
@@ -1455,7 +1494,25 @@ const MODES=[{v:'dino',l:'Dino Rounds',d:'Endless rounds of dinosaurs. Earn poin
   {v:'ffa',l:'Free-for-all',d:'No teams: every stickman fights for themselves, and everyone you see is an enemy. The first to reach the knockout target wins. You can add bots, and it starts with none.'},
   {v:'shadow',l:'Shadow Strike',d:'Online Versus only, players against players. Stand still and you vanish completely. Move and everyone can see you. Crouch and sneak to stay hidden while you move. Each round, both teams start on opposite sides with shurikens and 2 smoke bombs. Inside a smoke cloud you stay hidden even while running. Knocked out means out until the next round. The last team standing wins the round.'},
   {v:'survival',l:'Survival',d:'Your team against red waves that get bigger every round. Knocked-out teammates come back when a wave is cleared. How many waves can you last?'}];
-function seg(id,opts,key){const el=$(id);el.innerHTML=opts.map(o=>`<button data-v="${o.v}" aria-pressed="${S[key]==o.v}">${o.l}</button>`).join('');
+const SV=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const MODE_UI={
+  conquest:{ac:'#4b9bff',sub:'Capture the 3 posts',ic:SV('<path d="M6 21V4"/><path d="M6 4h11l-2.5 4L17 12H6"/>')},
+  deathmatch:{ac:'#ff5f4f',sub:'First team to the target',ic:SV('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>')},
+  ffa:{ac:'#ffb52e',sub:'Everyone for themselves',ic:SV('<path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5"/>')},
+  survival:{ac:'#43c46e',sub:'Hold off the waves',ic:SV('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')},
+  dino:{ac:'#ff8c33',sub:'Co-op against dinosaurs',ic:SV('<path d="M12 21c-2.8 0-4-1.8-4-3.6S9.8 14 12 14s4 1.6 4 3.4-1.2 3.6-4 3.6z"/><path d="M12 12V4M9 12.5L5 6M15 12.5L19 6"/>')},
+  shadow:{ac:'#a593ff',sub:'Invisible when still',ic:SV('<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/>')}};
+const ART=b=>`<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${b}</svg>`;
+const DESERT_BG='<rect width="120" height="70" fill="#f0a46a"/><rect y="22" width="120" height="48" fill="#eb9160"/><circle cx="92" cy="20" r="9" fill="#ffe2a6"/><path d="M0 46l8-18h14l6 18zM70 46l6-22h16l8 22z" fill="#b8603f"/><path d="M30 46l5-12h10l4 12z" fill="#c9714a"/><rect y="46" width="120" height="24" fill="#dca66d"/>';
+const JUNGLE_BG='<rect width="120" height="70" fill="#a9d2c1"/><path d="M0 48q30-22 60 0t60 0v22H0z" fill="#6fa486"/><rect y="50" width="120" height="20" fill="#3d6b2d"/><rect x="18" y="20" width="5" height="32" fill="#5a3d22"/><circle cx="20" cy="18" r="13" fill="#2f6a2a"/><rect x="88" y="14" width="6" height="38" fill="#5a3d22"/><circle cx="91" cy="13" r="15" fill="#3b7d31"/><circle cx="56" cy="44" r="6" fill="#4f8c35"/>';
+const MAP_ART={
+  desert:ART(DESERT_BG+'<rect x="48" y="38" width="4" height="10" fill="#6b4a32"/><rect x="45" y="34" width="10" height="4" fill="#8a6440"/>'),
+  jungle:ART(JUNGLE_BG),
+  random:ART('<rect width="120" height="70" fill="#5b4cc4"/><path d="M0 70L60 0h60v70z" fill="#c4508a"/><path d="M70 70L120 20v50z" fill="#f0a640"/><g transform="translate(60 35) rotate(-12)"><rect x="-17" y="-17" width="34" height="34" rx="7" fill="#fff"/><g fill="#3a2a6a"><circle cx="-8" cy="-8" r="3.2"/><circle cx="8" cy="8" r="3.2"/><circle r="3.2"/><circle cx="8" cy="-8" r="3.2"/><circle cx="-8" cy="8" r="3.2"/></g></g>'),
+  outpost:ART(DESERT_BG+'<rect x="36" y="26" width="48" height="24" fill="#9c9a94"/><rect x="36" y="22" width="48" height="5" fill="#7d7b76"/><rect x="44" y="32" width="8" height="6" fill="#4a3a2c"/><rect x="66" y="32" width="8" height="6" fill="#4a3a2c"/><rect x="56" y="40" width="8" height="10" fill="#3a2a1e"/>'),
+  lodge:ART(JUNGLE_BG+'<path d="M36 34l24-14 24 14z" fill="#6b3f22"/><rect x="40" y="34" width="40" height="18" fill="#8a5a32"/><rect x="56" y="40" width="8" height="12" fill="#3a2414"/><rect x="45" y="38" width="7" height="6" fill="#f3d48a"/><rect x="68" y="38" width="7" height="6" fill="#f3d48a"/>')};
+function seg(id,opts,key){const el=$(id),ic=opts.some(o=>o.ic),art=opts.some(o=>o.art);el.classList.toggle('cards',ic);el.classList.toggle('mcards',art);
+  el.innerHTML=opts.map(o=>`<button data-v="${o.v}" aria-pressed="${S[key]==o.v}"${o.ac?` style="--ac:${o.ac}"`:''}>${ic?`<span class="ic">${o.ic}</span><b>${o.l}</b><small>${o.sub||''}</small>`:art?`${o.art}<b>${o.l}</b>`:o.l}</button>`).join('');
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;S[key]=isNaN(+v)?v:+v;save();renderSetup();if(effMap()!==curMap||effSize()!==MS)switchMap(effMap())}}
 const pics=[];
 {const r=new T.WebGLRenderer({antialias:true,alpha:true});r.setSize(240,92);r.setPixelRatio(1);const sc=new T.Scene();sc.add(new T.HemisphereLight(0xffffff,0x553322,1.1));const dl=new T.DirectionalLight(0xffffff,.6);dl.position.set(2,3,4);sc.add(dl);
@@ -1465,10 +1522,10 @@ const pics=[];
  r.dispose();if(r.forceContextLoss)r.forceContextLoss()}
 function renderSetup(){
   const hs=holdSel();seg('sArena',[{v:'open',l:'Open field'},{v:'hold',l:'Holdout'}],'arena');$('rowArena').style.display=S.mode==='dino'?'flex':'none';
-  seg('sMap',Object.entries(MAPS).filter(([v,m])=>!!m.hold===hs).map(([v,m])=>({v,l:m.name})),hs?'hmap':'map');$('mapDesc').textContent=MAPS[effMap()].desc;seg('sSize',[['small','Small'],['medium','Medium'],['large','Large']].map(([v,l])=>({v,l})),'size');$('rowSize').style.display=hs?'none':'flex';
+  seg('sMap',Object.entries(MAPS).filter(([v,m])=>!!m.hold===hs).map(([v,m])=>({v,l:m.name,art:MAP_ART[v]})),hs?'hmap':'map');$('mapDesc').textContent=MAPS[effMap()].desc;seg('sSize',[['small','Small'],['medium','Medium'],['large','Large']].map(([v,l])=>({v,l})),'size');$('rowSize').style.display=hs?'none':'flex';
   $('rowDred').style.display=S.mode==='dino'?'flex':'none';$('oDred').textContent=S.dred?S.dred:'None';$('rowJet').style.display=hs?'none':'flex';
   if(S.mode==='shadow'&&!NET.host){S.mode='conquest';save()}
-  seg('sMode',NET.host?MODES:MODES.filter(m=>m.v!=='shadow'),'mode');
+  const ORD=['conquest','deathmatch','ffa','survival','dino','shadow'];seg('sMode',(NET.host?MODES:MODES.filter(m=>m.v!=='shadow')).map(m=>({...m,...MODE_UI[m.v]})).sort((a,b)=>ORD.indexOf(a.v)-ORD.indexOf(b.v)),'mode');
   $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d+(NET.host?' Pick teams and bots in the lobby.':'');
   $('oBlue').textContent=S.blue===1?'Just you':S.blue;$('go').textContent=NET.host?'Start battle':'Deploy';$('onl').textContent=NET.host?'Lobby':'Online';$('oRed').textContent=S.red;
   $('rowRed').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';$('rowUps').style.display=S.mode==='dino'?'none':'flex';
@@ -1484,6 +1541,12 @@ function renderSetup(){
   seg('sNades',[0,2,3,5].map(v=>({v,l:v||'None'})),'nades');
   seg('sUps',[{v:1,l:'On'},{v:0,l:'Off'}],'ups');
   seg('sJet',[{v:1,l:'On'},{v:0,l:'Off'}],'jet');
+  {const m=MODES.find(x=>x.v===S.mode),sz=holdSel()?'':` · ${S.size[0].toUpperCase()+S.size.slice(1)}`,shM=S.mode==='shadow',ffa=S.mode==='ffa';
+   $('sumMode').textContent=m.l;$('sumMap').textContent=`${MAPS[effMap()].name}${sz}${shM?'':' · '+DIFF[S.diff].name}`;
+   const bits=[];if(NET.host)bits.push('Teams and bots in the lobby');else if(ffa)bits.push(S.fb?`${S.fb} bot${S.fb===1?'':'s'}`:'No bots');else if(S.mode==='survival')bits.push(`Team of ${S.blue}`);else if(S.mode==='dino')bits.push(`Team of ${S.blue}`+(S.dred?` · ${S.dred} red`:''));else if(!shM)bits.push(`${S.blue} vs ${S.red}`);
+   if(S.mode==='conquest')bits.push(`${S.tix} reinforcements`);else if(shM)bits.push(`First to ${S.rounds}`);else if(ffa)bits.push(`First to ${S.fkills}`);else if(S.mode==='deathmatch')bits.push(`First to ${S.kills}`);
+   if(!shM)bits.push(S.nades?`${S.nades} grenades`:'No grenades');$('moreSum').textContent=bits.join(' · ');
+   $('sndSum').textContent=`Music ${['off','low','medium','high'][S.mus??2]} · Effects ${['','low','medium','high'][S.sfx??2]}`}
   $('wcards').innerHTML=W.map((w,i)=>{if(w.hide)return '';const k=S.load.indexOf(i);return `<button class="wc" data-i="${i}" aria-pressed="${k>=0}">${k>=0?`<i>${k+1}</i>`:''}<b>${w.name}</b>${pics[i]?`<img src="${pics[i]}" alt="">`:''}<p>${w.desc}</p>${['Damage','Fire rate','Range'].map((l,j)=>`<div class="st"><span>${l}</span><div class="pips">${[1,2,3,4,5].map(n=>`<span${n<=w.st[j]?' class="f"':''}></span>`).join('')}</div></div>`).join('')}</button>`}).join('');
 }
 $('wcards').onclick=e=>{const b=e.target.closest('.wc');if(!b)return;const i=+b.dataset.i,k=S.load.indexOf(i);
