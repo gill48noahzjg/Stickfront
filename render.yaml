@@ -1,0 +1,14 @@
+# Render Blueprint: hosts Stickfront as a free static site at https://stickfront.onrender.com
+# (Render adds a few extra characters to the name if "stickfront" is already taken.)
+# Every push to the main branch updates the site automatically.
+services:
+  - type: web
+    runtime: static
+    name: stickfront
+    buildCommand: echo "No build needed"
+    staticPublishPath: .
+    pullRequestPreviewsEnabled: false
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
