@@ -18,6 +18,10 @@ On the website, phones talk through the free public [EMQX MQTT relay](https://ww
 
 It's built for a phone held sideways, and it also works with a mouse and keyboard.
 
+## Crouch
+
+Tap **CROUCH** (or press C or Left Ctrl on a computer) to drop low. You move at a careful walk, can't sprint, and are a smaller target, so low cover like sandbags blocks shots and bots' line of sight. Jump or tap Crouch again to stand. Online, other players see you crouch.
+
 ## Pause
 
 Tap the pause button in the top-left corner (or press Escape or P on a computer). Playing alone, the game freezes and you can resume or go back to the menu. Online, the battle keeps going: guests can leave, and the host can go back to the lobby, which ends the battle for everyone.
@@ -73,7 +77,7 @@ Play with friends on different phones and computers at the same time. Tap **Onli
 - Online works for every game type. Survival and Dino Rounds are always co-op.
 - **Teams and bots:** the lobby shows the Blue and Red teams side by side, with every player and each team's bots. Each player picks Blue or Red, and the host sets how many bots each team gets (from 0). Survival and Dino Rounds put everyone on blue.
 - **Free-for-all:** no teams, everyone fights everyone, and the first to the knockout target (10, 20, 30 or 50) wins. Works offline and online. Bots start at 0 and can be added. Everyone shows in gold, and the top of the screen shows your score and the leader's.
-- **Shadow Strike** (online Versus only): stand still and you vanish completely, move and everyone can see you. Both teams start each round on opposite sides with shurikens only (two hits knock out, one to the head). Knocked out means out until the next round, and the last team standing wins the round. First to 3, 5 or 7 rounds wins. No jetpacks, grenades, vehicles or pickups. You see yourself as a faint ghost while you're hidden, and a tag at the top says Hidden or Visible.
+- **Shadow Strike** (online Versus only): stand still and you vanish completely, move and everyone can see you. Both teams start each round on opposite sides with shurikens only (two hits knock out, one to the head). Knocked out means out until the next round, and the last team standing wins the round. First to 3, 5 or 7 rounds wins. No jetpacks, grenades, vehicles or pickups. You see yourself as a faint ghost while you're hidden, and a tag at the top says Hidden or Visible. **Sneak:** crouch-walking keeps you hidden while you move. **Smoke bombs:** each round you get 2 (they replace grenades). They pop into a large cloud for about 14 seconds. Anyone inside stays hidden even while running, and the cloud blocks the view through it.
 - **Dino Rounds online:** the host runs the dinosaurs and rounds for everyone. Each player earns and spends their own points. Weapons, perks and upgrades you buy are yours alone. Opening doors and barricades opens them for everyone, and anyone can rebuild the boards in Holdout. Power-up drops work for the whole team. The Mystery Crate rolls on your own screen.
 - The host's device runs the battle, so the host needs to keep the game open. If the host's screen locks, the battle pauses for everyone, and if the host leaves, the game ends.
 - Everyone can use turrets and their own team's hover tank. For friends, the vehicle responds a moment after their input, because the host's device moves it.
