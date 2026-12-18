@@ -52,7 +52,7 @@ Tap the pause button in the top-left corner (or press Escape or P on a computer)
   - **Dino Rounds:** round-based dinosaur survival, inspired by Call of Duty Zombies. Details below.
 - **Setup screen:** choose the map, game type, team sizes (1–16 per side), difficulty, number of grenades, whether pickups and jetpacks are on, and a loadout of 2 weapons.
 - **11 weapons (pick 2):**
-  - **Rifle, Repeater, Shotgun:** the basics.
+  - **Rifle, Magnum, Shotgun:** the basics. The Magnum is a heavy revolver: slow, but two hits knock out (one to the head).
   - **Sniper:** hits instantly.
   - **Rocket:** explodes and hits groups.
   - **Bouncer:** bolts ricochet off walls up to 3 times.
@@ -125,7 +125,7 @@ You start with a rifle and 500 points, and each round brings more dinosaurs.
 
 | Station | Cost | What it does |
 |---|---|---|
-| Weapon stands | 900–1500 | Repeater, Shotgun, Bouncer, Sniper (on a tower or tree deck) and Freeze Ray |
+| Weapon stands | 900–1500 | Magnum, Shotgun, Bouncer, Sniper (on a tower or tree deck) and Freeze Ray |
 | Mystery Crate | 950 | A random weapon, including ones you can't buy from a stand |
 | Tough Shell | 2500 | Double health |
 | Cool Core | 2000 | Weapons heat half as fast |
