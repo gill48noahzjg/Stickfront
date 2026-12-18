@@ -6,7 +6,15 @@ The whole game is one file, `index.html`. It runs in any modern browser on a pho
 
 ## Play
 
-Open `index.html` in a browser. To play online, turn on GitHub Pages for this repo (Settings → Pages → deploy from the `main` branch). The game will then be at `https://<your-username>.github.io/Stickfront/`.
+Open `index.html` in a browser.
+
+### Play online from the website (no Claude account needed)
+
+1. Make the repo public: Settings → General → Danger Zone → Change visibility → Public. (Free GitHub accounts only get Pages on public repos.)
+2. Turn on Pages: Settings → Pages → Source: Deploy from a branch → Branch: `main`, folder `/ (root)` → Save.
+3. After a minute or two the game is at `https://gill48noahzjg.github.io/Stickfront/`. Send that link to your friends.
+
+On the website, phones connect straight to each other with [PeerJS](https://peerjs.com) (its free public server sets up the connection, and its free relay helps phones on mobile data). Games don't show up in a list there: the host taps **Host a game** and texts the code, and friends type it under **Join with a code**.
 
 It's built for a phone held sideways, and it also works with a mouse and keyboard.
 
