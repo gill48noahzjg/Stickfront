@@ -1,5 +1,8 @@
 # Stickfront
 
+**Play it:** https://stickfront.onrender.com (also at https://gill48noahzjg.github.io/Stickfront/)
+
+
 A 3D stickman battlefield shooter, inspired by Star Wars Battlefront. Blue stickmen against red stickmen, with blaster bolts. Stickmen who get knocked out fall over and vanish in a puff of dust.
 
 The whole game is one file, `index.html`. It runs in any modern browser on a phone or a computer and uses [three.js](https://threejs.org/) r128, loaded from cdnjs.
