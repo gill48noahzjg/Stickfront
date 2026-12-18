@@ -189,6 +189,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="row" id="rowUps"><label>Pickups</label><div class="seg" id="sUps"></div></div>
     <div class="row" id="rowJet"><label>Jetpacks</label><div class="seg" id="sJet"></div></div>
    </section>
+   <section><h2>Sound</h2>
+    <div class="row"><label>Music</label><div class="seg" id="sMus"></div></div>
+    <div class="row"><label>Sound effects</label><div class="seg" id="sSfx"></div></div>
+   </section>
    <section><h2>Loadout <span>· pick 2 weapons</span></h2><div id="wcards"></div></section>
   </div>
   <p class="help" id="ctl"></p>
@@ -485,7 +489,7 @@ const BUILD=[
 ];
 const GUNS=BUILD.map((f,i)=>{const g=new T.Group();f(g,GLOW[i]);return g});
 
-const S={rounds:5,fb:0,fkills:20,bb:0,rb:0,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
+const S={mus:2,sfx:2,rounds:5,fb:0,fkills:20,bb:0,rb:0,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('stickfront-setup')||'{}'))}catch(e){}
 S.load=Array.isArray(S.load)?S.load.filter(i=>W[i]&&!W[i].hide):[];if(!S.load.length)S.load=[0,3];if(![3,5,7].includes(S.rounds))S.rounds=5;if(!MAPS[S.map]||MAPS[S.map].hold)S.map='desert';if(!MAPS[S.hmap]||!MAPS[S.hmap].hold)S.hmap='outpost';
 const holdSel=()=>S.mode==='dino'&&S.arena==='hold',effMap=()=>holdSel()?S.hmap:S.map;
@@ -544,18 +548,87 @@ function aimDist(o,d,start){const pv=PASSB;PASSB=true;let r=200;for(let t=start;
   for(const c of chars)if(c.alive&&c.team!==player.team&&hitChar(c,x,y,z)){r=t;break}}PASSB=pv;return r}
 
 let AC=null,master=null;
-function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination)}catch(e){AC=null}}
-function tone(type,f0,f1,dur,vol){if(!AC||vol<.008)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
-function shotSound(c,w,from){const v=c.isPlayer?1:.8/(1+cam.position.distanceTo(from)*.12),b=c.team==='b'?1:.7;
+// ================= SOUND =================
+// Sound effects and music each have their own volume and meet in a limiter, so busy fights stay clear instead of clipping.
+// Every effect is softened by a filter, and only so many play at once. Your own sounds come first, and far-off bot shots
+// are thinned out so a crowded battle doesn't turn into noise.
+const SFXV=[0,.45,.75,1],MUSV=[0,.05,.1,.16];let sfxBus=null,musBus=null,noiseBuf=null,voices=0,botShotT=0;
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
+  const comp=AC.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=16;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.25;
+  master=AC.createGain();master.gain.value=.9;comp.connect(master);master.connect(AC.destination);
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7500;lp.connect(comp);
+  sfxBus=AC.createGain();sfxBus.connect(lp);musBus=AC.createGain();musBus.connect(comp);audioLevels();
+  noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  musicStart()}catch(e){AC=null}}
+function audioLevels(){if(!AC)return;sfxBus.gain.value=SFXV[S.sfx??2];musBus.gain.setTargetAtTime(MUSV[S.mus??2],AC.currentTime,.3)}
+document.addEventListener('pointerdown',()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume()},{once:true});
+document.addEventListener('visibilitychange',()=>{if(!AC)return;try{document.hidden?AC.suspend():AC.resume()}catch(e){}});
+function tone(type,f0,f1,dur,vol){if(!AC||vol<.008)return;if(voices>=28||voices>=18&&vol<.15)return;
+  const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  const harsh=type==='square'||type==='sawtooth';if(harsh)vol*=.7;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0005,t+dur);
+  if(harsh){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.min(6000,Math.max(f0,f1)*2.5+300);f.Q.value=.5;o.connect(f);f.connect(g)}else o.connect(g);
+  g.connect(sfxBus);voices++;o.onended=()=>voices--;o.start(t);o.stop(t+dur+.02)}
+// a burst of filtered noise: the crack of a shot, the rumble of a blast, the hiss of a jet
+function noise(dur,vol,freq,q,type,f1){if(!AC||vol<.008)return;if(voices>=28||voices>=18&&vol<.15)return;
+  const t=AC.currentTime,src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();src.buffer=noiseBuf;
+  f.type=type||'bandpass';f.frequency.setValueAtTime(freq,t);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);f.Q.value=q||1;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0005,t+dur);
+  src.connect(f);f.connect(g);g.connect(sfxBus);voices++;src.onended=()=>voices--;src.start(t,Math.random()*.5);src.stop(t+dur+.02)}
+function boomSnd(v,big){noise(big?1.4:.9,.55*v,900,.7,'lowpass',90);tone('sine',big?70:90,28,big?1.2:.7,.45*v);noise(.12,.25*v,2500,.8)}
+function shotSound(c,w,from){const me=c.isPlayer,d=me?0:cam.position.distanceTo(from);
+  if(!me){if(now-botShotT<.045)return;botShotT=now}
+  const v=me?1:.6/(1+d*.15),b=tk(c.team)==='b'||me?1:.8;
   switch(w.snd){
-    case 'bounce':tone('square',800*b,300,.12,.14*v);break;
-    case 'freeze':tone('sine',1400,1100,.08,.05*v);break;
-    case 'zap':tone('sawtooth',2400,180,.22,.2*v);tone('square',90,60,.15,.1*v);break;
-    case 'seek':tone('triangle',520,160,.3,.22*v);break;
-    case 'mini':tone('square',190*b,90,.05,.12*v);break;
-    case 'rail':tone('sawtooth',3000,70,.45,.28*v);tone('sine',140,40,.4,.25*v);break;
-    case 'star':tone('triangle',1500,500,.16,.12*v);tone('sine',2600,2000,.05,.05*v);break;
-    default:if(w.rocket)tone('sawtooth',220,60,.35,.25*v);else if(w.pel>1)tone('square',300*b,70,.18,.22*v);else if(w.scope){tone('sawtooth',1800*b,90,.32,.26*v);tone('square',120,40,.2,.12*v)}else tone('sawtooth',(w.rate<.1?1100:950)*b,230*b,.14,.2*v)}}
+    case 'bounce':tone('triangle',800*b,300,.12,.14*v);noise(.05,.06*v,2000,2);break;
+    case 'freeze':noise(.1,.05*v,5000,1.5,'highpass');tone('sine',1400,1100,.08,.04*v);break;
+    case 'zap':tone('triangle',2000,200,.18,.13*v);noise(.12,.09*v,3000,3);break;
+    case 'seek':tone('triangle',520,160,.3,.16*v);noise(.25,.06*v,1200,1,'bandpass',400);break;
+    case 'mini':noise(.045,.12*v,1800,1.4);tone('triangle',200*b,90,.05,.07*v);break;
+    case 'rail':tone('sine',2400,80,.45,.16*v);noise(.35,.14*v,1500,.6,'lowpass',200);tone('sine',140,40,.4,.22*v);break;
+    case 'star':noise(.13,.07*v,4200,4,'bandpass',2600);tone('sine',2600,2000,.05,.035*v);break;
+    default:if(w.rocket){noise(.45,.2*v,700,.7,'lowpass',180);tone('sine',200,60,.3,.14*v)}
+      else if(w.pel>1){noise(.2,.3*v,1100,.7,'lowpass',300);tone('sine',150,50,.14,.2*v)}
+      else if(w.scope){noise(.06,.22*v,3200,1);tone('triangle',1600*b,300,.22,.11*v);tone('sine',120,40,.2,.18*v)}
+      else{noise(.07,.15*v,2200*b,1.2);tone('triangle',(w.rate<.1?1000:880)*b,260,.1,.09*v);tone('sine',170,70,.07,.1*v)}}}
+
+// ================= MUSIC =================
+// A soft backing track made in the browser: pads, bass and light drums, with a mood for the menu, battles,
+// Dino Rounds and Shadow Strike. Notes are scheduled slightly ahead so the beat stays steady.
+const MOODS={
+  menu:{bpm:76,prog:[[45,52,57,60,64],[41,48,53,57,60],[36,48,52,55,60],[43,50,55,59,62]],pad:1,arp:.5},
+  battle:{bpm:104,prog:[[38,50,53,57,62],[34,46,50,53,58],[41,48,53,57,60],[36,48,52,55,60]],pad:.8,bass:1,kick:1,hat:1,snare:.6},
+  jungle:{bpm:98,prog:[[40,52,55,59,64],[36,48,52,55,60],[43,50,55,59,62],[38,50,54,57,62]],pad:.8,bass:1,kick:1,hat:.7,tom:1},
+  fast:{bpm:116,prog:[[38,50,53,57,62],[36,48,51,55,60],[34,46,50,53,58],[36,48,52,55,60]],pad:.7,bass:1,kick:1,hat:1,snare:.8},
+  dino:{bpm:88,prog:[[36,48,51,55,60],[32,44,48,51,56],[29,41,44,48,53],[31,43,47,50,55]],pad:.9,bass:.8,tom:1,beat:1},
+  shadow:{bpm:70,prog:[[45,57,60,64],[41,57,60,65],[43,55,59,62],[40,55,59,64]],pad:.6,bass:.6,tick:1}};
+let mood='menu',musT=0,musStep=0,musTimer=0;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function musicStart(){if(!AC||musTimer)return;musT=AC.currentTime+.1;musStep=0;musTimer=setInterval(musicTick,60)}
+function setMood(m){if(MOODS[m])mood=m}
+function moodFor(){if(state==='menu'||!G)return 'menu';if(G.mode==='dino')return 'dino';if(G.mode==='shadow')return 'shadow';
+  if(G.mode==='deathmatch'||G.mode==='ffa')return 'fast';return /jungle/.test(curMap||'')?'jungle':'battle'}
+function mnote(type,f,t,dur,vol,cut){const o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut||1400;
+  const a=Math.min(.35,dur*.3);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.setValueAtTime(vol,t+dur*.7);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(fl);fl.connect(g);g.connect(musBus);o.start(t);o.stop(t+dur+.05)}
+function mdrum(kind,t,vol){const g=AC.createGain();g.connect(musBus);
+  if(kind==='kick'||kind==='tom'){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(kind==='kick'?110:180,t);o.frequency.exponentialRampToValueAtTime(kind==='kick'?40:70,t+.25);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);o.start(t);o.stop(t+.32);return}
+  const src=AC.createBufferSource(),f=AC.createBiquadFilter();src.buffer=noiseBuf;f.type=kind==='snare'?'bandpass':'highpass';f.frequency.value=kind==='snare'?1800:7000;
+  const len=kind==='snare'?.14:kind==='tick'?.03:.05;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);src.connect(f);f.connect(g);src.start(t,Math.random()*.5);src.stop(t+len+.02)}
+function musicTick(){if(!AC||AC.state!=='running'||(S.mus??2)===0){if(AC)musT=AC.currentTime+.1;return}
+  setMood(moodFor());
+  while(musT<AC.currentTime+.25){const m=MOODS[mood],e=60/m.bpm/2,st=musStep%8,bar=(musStep>>3)%m.prog.length,ch=m.prog[bar],t=musT;
+    if(st===0&&m.pad)for(const n of ch.slice(1))for(const dt of [-4,4])mnote('triangle',mf(n)*Math.pow(2,dt/1200),t,e*8,.045*m.pad/ch.length*3,1100);
+    if(m.bass&&(st%2===0||mood==='battle'||mood==='fast'))mnote('triangle',mf(ch[0]),t,e*.9,.16*m.bass,600);
+    if(m.arp&&st%2===1)mnote('sine',mf(ch[1+((musStep>>1)%(ch.length-1))]+12),t,e*1.6,.035*m.arp,2400);
+    if(m.kick&&(st===0||st===4))mdrum('kick',t,.5*m.kick);
+    if(m.snare&&(st===2||st===6))mdrum('snare',t,.12*m.snare);
+    if(m.hat&&st%2===1)mdrum('hat',t,.05*m.hat);
+    if(m.tom&&(st===0||st===3||st===6))mdrum('tom',t,.3*m.tom);
+    if(m.beat&&(st===0||st===1))mdrum('kick',t,st?.22:.38);
+    if(m.tick&&st%2===0)mdrum('tick',t,.03);
+    musT+=e;musStep++}}
 
 const boltGeo=new T.BoxGeometry(.06,.06,1),coreMat=new T.MeshBasicMaterial({color:0xffffff});
 const add=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false});
@@ -616,7 +689,7 @@ const expGeo=new T.SphereGeometry(1,16,12),fx=[];
 function explode(p,b){
   const m=new T.Mesh(expGeo,new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.9,depthWrite:false}));m.position.copy(p);scene.add(m);fx.push({m,t:0,s:b.splash/4.5});
   spark(p,0xffe08a,14,10);spark(p,0x9a8f86,10,6);
-  const d=cam.position.distanceTo(p);tone('sawtooth',140,35,.5,.35/(1+d*.08));tone('sine',90,30,.6,.4/(1+d*.08));shake=Math.max(shake,.5*(1-d/25));
+  const d=cam.position.distanceTo(p);boomSnd(1/(1+d*.07),false);shake=Math.max(shake,.5*(1-d/25));
   for(const c of chars){if(!c.alive||c.team===b.team||c.veh&&c.veh.type==='tank')continue;const q=chest(c),dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(dd<b.splash&&los(p,q))damage(c,b.dmg*(1-dd/b.splash*.6),b.owner,false)}
   for(const v of vehicles){if(v.type!=='tank'||v.dead||v.off||v.team===b.team)continue;const dd=Math.hypot(v.p.x-p.x,v.p.z-p.z);if(dd<b.splash+2)damageVeh(v,b.dmg*(1-clamp(dd-1.5,0,b.splash)/b.splash*.6),b.owner)}}
 
@@ -676,7 +749,7 @@ function damageVeh(v,d,by){if(NET.cl)return;if(v.type!=='tank'||v.dead||(by&&by.
   if(v.rider&&!v.rider.isPlayer&&by&&by.alive)v.rider.target=by;
   if(v.hp<=0){v.dead=22;v.g.visible=false;const p=new T.Vector3(v.p.x,v.p.y+1,v.p.z);
     const m=new T.Mesh(expGeo,new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.95,depthWrite:false}));m.position.copy(p);scene.add(m);fx.push({m,t:0,s:2});
-    spark(p,0xffe08a,24,14);spark(p,0x6b6b6b,18,9);const dd=cam.position.distanceTo(p);tone('sawtooth',110,25,.9,.5/(1+dd*.06));shake=Math.max(shake,.9*(1-dd/40));
+    spark(p,0xffe08a,24,14);spark(p,0x6b6b6b,18,9);const dd=cam.position.distanceTo(p);boomSnd(1.1/(1+dd*.05),true);shake=Math.max(shake,.9*(1-dd/40));
     if(by)by.kills++;feed(by||{team:v.team==='b'?'r':'b',name:'?'},{team:v.team,name:(v.team==='b'?'Blue':'Red')+' tank'},false);
     const r=v.rider;if(r){exitVeh(r);damage(r,45,by,false)}}}
 function vehShoot(v,c,dir,botMul=1){if(v.cd>0||v.hot)return;v.sc=((v.sc|0)+1)&255;const w=VW[v.type];v.cd=w.rate*botMul;
@@ -946,7 +1019,7 @@ function playerUpdate(dt){
   if(jumpReq&&grounded)c.vy=c.spdT>0?11:8.5;jumpReq=false;
   const jetHold=keys.Space||!!tc.jump;
   c.thrust=!!G.jet&&jetHold&&!grounded&&c.fuel>0;
-  if(c.thrust){c.fuel=Math.max(0,c.fuel-dt*.4);jetSnd-=dt;if(jetSnd<=0){jetSnd=.09;tone('sawtooth',95,70,.1,.05)}}else if(grounded)c.fuel=Math.min(1,c.fuel+dt*.3);
+  if(c.thrust){c.fuel=Math.max(0,c.fuel-dt*.4);jetSnd-=dt;if(jetSnd<=0){jetSnd=.1;noise(.14,c.isPlayer?.06:.025,500,.8,'lowpass')}}else if(grounded)c.fuel=Math.min(1,c.fuel+dt*.3);
   const air=physics(c,dt);
   c.yaw=yaw;c.pitch=pitch;
   animate(c,dt,Math.hypot(p.x-ox,p.z-oz)/dt,air);
@@ -1064,7 +1137,7 @@ function edgePoint(maxD){let x=0,z=0;
   if(solid(x,.5,z)||floorAt(x,z,.3)>.4||cellAt(x,z))continue;
   if(chars.some(c=>c.alive&&c.team==='b'&&Math.hypot(c.g.position.x-x,c.g.position.z-z)<24))continue;break}return [x,z]}
 const dmgScale=()=>1+dinoRound*.03;
-function roar(c){const d=cam.position.distanceTo(c.g.position);tone('sawtooth',170,55,1.3,.4/(1+d*.04));tone('square',85,45,1.1,.2/(1+d*.04));shake=Math.max(shake,.35*(1-d/60))}
+function roar(c){const d=cam.position.distanceTo(c.g.position);noise(1.2,.3/(1+d*.04),380,.9,'lowpass',160);tone('sawtooth',170,55,1.3,.4/(1+d*.04));tone('square',85,45,1.1,.2/(1+d*.04));shake=Math.max(shake,.35*(1-d/60))}
 function addDino(kind){const o=makeDino(kind),t=DT[kind];
   const c={team:'d',name:t.name,dino:true,kind,isPlayer:false,...o,alive:true,dead:0,poof:false,yaw:0,pitch:0,vy:0,vx:0,vz:0,phase:0,think:0,atk:1,bite:0,target:null,goal:null,frozen:0,shield:0,dmgT:0,spdT:0,coolT:0,inv:0,kills:0,deaths:0,lastHit:-9,stuck:0,detour:0,dx:0,dz:0,prev:{x:0,z:0},chargeT:0,chargeCd:3,far:0,sees:false,veh:null,wantVeh:null,thrust:false,nades:0,ncd:0,cd:0,fuel:0,jetT:0};
   c.did=++dinoSeq;c.hp=c.maxhp=t.hp(dinoRound)*(.85+G.diff*.15);const [x,z]=edgePoint();c.g.position.set(x,floorAt(x,z,.3),z);c.yaw=Math.atan2(-x,-z);c.g.rotation.y=c.yaw;scene.add(c.g);chars.push(c);
@@ -1134,7 +1207,7 @@ DROPS.forEach(u=>{const g=new T.Group(),sh=new T.Group();sh.name='shape';sh.posi
 const drops=[];
 function dropAt(p){if(dropsThisRound>=4||Math.random()>.04)return;dropsThisRound++;const u=DROPS[(Math.random()*DROPS.length)|0],g=u.proto.clone();g.position.set(p.x,Math.max(p.y,floorAt(p.x,p.z,p.y+.3)),p.z);scene.add(g);drops.push({u,g,t:28,sh:g.getObjectByName('shape')})}
 function meteor(){const f=$('flash');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity 1.4s';f.style.opacity=0});
-  tone('sawtooth',300,30,1.6,.45);tone('sine',70,25,1.6,.45);shake=Math.max(shake,1);
+  boomSnd(1.2,true);tone('sine',300,40,1.6,.2);shake=Math.max(shake,1);
   for(const c of chars){if(!c.dino||!c.alive)continue;const q=c.g.position.clone();q.y+=c.chestY;const m=new T.Mesh(expGeo,new T.MeshBasicMaterial({color:0xff8a2a,transparent:true,opacity:.9,depthWrite:false}));m.position.copy(q);scene.add(m);fx.push({m,t:0,s:1.3});spark(q,0xffd27a,10,8);damage(c,1e9,null,false)}
   givePtsAll(400)}
 function applyDrop(u){if(NET.host)netEv(['dp',DROPS.indexOf(u)]);toast(u.name,u.col);tone('sine',700,1400,.25,.22);tone('sine',1050,2100,.25,.14);
@@ -1310,6 +1383,7 @@ function renderSetup(){
   else if(ffa){$('lTix').textContent='Knockouts to win';seg('sTix',[10,20,30,50].map(v=>({v,l:v})),'fkills')}
   else if(S.mode==='conquest'){$('lTix').textContent='Reinforcements';seg('sTix',[50,100,150,250].map(v=>({v,l:v})),'tix')}
   else{$('lTix').textContent='Knockouts to win';seg('sTix',[25,50,75,100].map(v=>({v,l:v})),'kills')}
+  seg('sMus',[[0,'Off'],[1,'Low'],[2,'Medium'],[3,'High']].map(([v,l])=>({v,l})),'mus');seg('sSfx',[[1,'Low'],[2,'Medium'],[3,'High']].map(([v,l])=>({v,l})),'sfx');audioLevels();
   seg('sDiff',DIFF.map((d,i)=>({v:i,l:d.name})),'diff');
   seg('sNades',[0,2,3,5].map(v=>({v,l:v||'None'})),'nades');
   seg('sUps',[{v:1,l:'On'},{v:0,l:'Off'}],'ups');
@@ -1527,7 +1601,7 @@ function netEvents(ev){for(const e of ev){if(!Array.isArray(e)||!(num(e[0])>NET.
   else if(t==='d'&&me){deadBy=String(e[3]).slice(0,16);deadByT=e[4]==='b'?'b':'r'}
   else if(t==='w'&&me){for(const k in perks)delete perks[k];player.maxhp=100;toast('Second Wind!',0xc58bff);tone('sine',300,900,.5,.25)}
   else if(t==='dp'&&DROPS[e[2]]){const u=DROPS[e[2]];toast(u.name,u.col);tone('sine',700,1400,.25,.22);tone('sine',1050,2100,.25,.14);
-    if(u.id==='cool'){heat.fill(0);hot.fill(false);player.coolT=20}else if(u.id==='meteor'){const f=$('flash');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity 1.4s';f.style.opacity=0});tone('sawtooth',300,30,1.6,.45);tone('sine',70,25,1.6,.45);shake=Math.max(shake,1)}}
+    if(u.id==='cool'){heat.fill(0);hot.fill(false);player.coolT=20}else if(u.id==='meteor'){const f=$('flash');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity 1.4s';f.style.opacity=0});boomSnd(1.2,true);tone('sine',300,40,1.6,.2);shake=Math.max(shake,1)}}
   else if(t==='sp'&&e.length>=8){const k=e.slice(2,8).map(num),d=V(k[3],k[4],k[5]);if(d.lengthSq()>.1)fire({team:'d',isPlayer:false,dino:true},V(k[0]/10,k[1]/10,k[2]/10),d.normalize(),DSPIT,0)}
   else if(t==='n'&&e[2]!==NET.myNid&&e.length>=11){const k=e.slice(4,11).map(v=>num(v)/10);throwNade({team:e[3]==='r'?'r':'b',nades:1,isPlayer:false},V(k[0],k[1],k[2]),V(k[3],k[4],k[5]),clamp(k[6],.1,4))}}}
 function netApply(s){
@@ -1605,7 +1679,7 @@ function netVehShot(v,rt){const w=VW[v.type];v.g.updateMatrixWorld(true);let fro
   const c={team:rt===2?'r':'b',isPlayer:false};fire(c,from,vfwd(v.type==='turret'?v.yaw:v.tyaw,v.pitch),w,0);flash(from,c.team,w);
   const vol=.9/(1+cam.position.distanceTo(from)*.1);if(v.type==='turret')tone('sawtooth',700,140,.14,.22*vol);else{tone('sawtooth',160,40,.5,.35*vol);tone('sine',80,30,.5,.3*vol)}}
 function netBoom(v){const p=V(v.p.x,v.p.y+1,v.p.z),m=new T.Mesh(expGeo,new T.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.95,depthWrite:false}));m.position.copy(p);scene.add(m);fx.push({m,t:0,s:2});
-  spark(p,0xffe08a,24,14);spark(p,0x6b6b6b,18,9);const dd=cam.position.distanceTo(p);tone('sawtooth',110,25,.9,.5/(1+dd*.06));shake=Math.max(shake,.9*(1-dd/40))}
+  spark(p,0xffe08a,24,14);spark(p,0x6b6b6b,18,9);const dd=cam.position.distanceTo(p);boomSnd(1.1/(1+dd*.05),true);shake=Math.max(shake,.9*(1-dd/40))}
 function netVehUpd(dt){const k=1-Math.exp(-dt*12);
   for(const v of vehicles){if(v.tp&&!v.dead){if(v.p.distanceTo(v.tp)>8)v.p.copy(v.tp);else v.p.lerp(v.tp,k);v.yaw+=angDiff(v.yaw,v.tyw)*k;v.tyaw+=angDiff(v.tyaw,v.ttyw)*k;v.pitch+=(v.tpt-v.pitch)*k}
     if(!v.off&&!v.dead)placeVeh(v)}}
