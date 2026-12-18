@@ -152,6 +152,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ol-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .ol-tag{font:12px system-ui,sans-serif;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.12);color:#ddd;white-space:nowrap}
 .ol-tag.rd{background:#2e9e4f;color:#fff}.ol-tag.hs{background:#3d8bff;color:#fff}
+.ol-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:8px 0}.ol-teams.one{grid-template-columns:1fr}
+.ol-team{border-radius:14px;padding:8px 10px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.18)}.ol-team h3{margin:2px 0 4px;font:700 15px system-ui,sans-serif}
+.ol-team.b{border-color:#3d8bff}.ol-team.b h3{color:#8cc0ff}.ol-team.r{border-color:#ff4136}.ol-team.r h3{color:#ff9a90}.ol-team.f{border-color:#ffb020}.ol-team.f h3{color:#ffd27a}
+.ol-bots{color:#ccc;font-style:italic}
 .ol-code{font:30px 'Russo One',system-ui,sans-serif;letter-spacing:.18em;color:#ffd23f;margin:2px 0;-webkit-user-select:text;user-select:text}
 .ol-codeRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ol-codeRow .big{font-size:16px;padding:8px 18px}
 .big.rdy{background:#2e9e4f;box-shadow:0 5px 0 #1d6b34}
@@ -178,6 +182,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div class="row"><label>Your team</label><div class="step"><button data-s="blue" data-d="-1" aria-label="Fewer teammates">−</button><output id="oBlue"></output><button data-s="blue" data-d="1" aria-label="More teammates">+</button></div></div>
     <div class="row" id="rowRed"><label>Enemy team</label><div class="step"><button data-s="red" data-d="-1" aria-label="Fewer enemies">−</button><output id="oRed"></output><button data-s="red" data-d="1" aria-label="More enemies">+</button></div></div>
     <div class="row" id="rowDred"><label>Enemy stickmen</label><div class="step"><button data-s="dred" data-d="-1" aria-label="Fewer enemy stickmen">−</button><output id="oDred"></output><button data-s="dred" data-d="1" aria-label="More enemy stickmen">+</button></div></div>
+    <div class="row" id="rowFb"><label>Bots</label><div class="step"><button data-s="fb" data-d="-1" aria-label="Fewer bots">−</button><output id="oFb"></output><button data-s="fb" data-d="1" aria-label="More bots">+</button></div></div>
     <div class="row" id="rowTix"><label id="lTix">Reinforcements</label><div class="seg" id="sTix"></div></div>
     <div class="row"><label>Difficulty</label><div class="seg" id="sDiff"></div></div>
     <div class="row"><label>Grenades</label><div class="seg" id="sNades"></div></div>
@@ -430,7 +435,9 @@ function collide(p,ox,oz,r=.4){
   p.x=clamp(p.x,-60,60);p.z=clamp(p.z,-60,60)}
 const inBush=p=>bushes.some(u=>Math.hypot(p.x-u.x,p.z-u.z)<u.r);
 
-const COL={b:0x3d8bff,r:0xff4136};
+const COL={b:0x3d8bff,r:0xff4136,f:0xffb020};
+// In free-for-all each stickman has its own team ('f' + its id), so every team check treats everyone as an enemy. They all draw in gold.
+const tk=t=>t&&t[0]==='f'?'f':t;
 const posts=P.map(([x,z],i)=>{
   const pole=new T.Mesh(new T.CylinderGeometry(.08,.08,5,6),L(0x333333));pole.position.set(x,2.5,z);pole.castShadow=true;scene.add(pole);
   const fm=new T.MeshLambertMaterial({color:0xdddddd,side:T.DoubleSide});const flag=new T.Mesh(new T.PlaneGeometry(1.6,1),fm);flag.position.set(x+.8,4.4,z);flag.castShadow=true;scene.add(flag);
@@ -478,7 +485,7 @@ const BUILD=[
 ];
 const GUNS=BUILD.map((f,i)=>{const g=new T.Group();f(g,GLOW[i]);return g});
 
-const S={rounds:5,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
+const S={rounds:5,fb:0,fkills:20,bb:0,rb:0,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('stickfront-setup')||'{}'))}catch(e){}
 S.load=Array.isArray(S.load)?S.load.filter(i=>W[i]&&!W[i].hide):[];if(!S.load.length)S.load=[0,3];if(![3,5,7].includes(S.rounds))S.rounds=5;if(!MAPS[S.map]||MAPS[S.map].hold)S.map='desert';if(!MAPS[S.hmap]||!MAPS[S.hmap].hold)S.hmap='outpost';
 const holdSel=()=>S.mode==='dino'&&S.arena==='hold',effMap=()=>holdSel()?S.hmap:S.map;
@@ -488,11 +495,11 @@ const D=()=>DIFF[G.diff];
 
 // ================= STICKMEN =================
 const limbGeo=new T.CylinderGeometry(.055,.055,1,6),headGeo=new T.SphereGeometry(.2,12,10);
-const teamMat={b:L(COL.b),r:L(COL.r)};
+const teamMat={b:L(COL.b),r:L(COL.r),f:L(COL.f)};
 const iceMat=new T.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.4,depthWrite:false}),jetMat=L(0x4a4f57),flameGeo=new T.ConeGeometry(.07,.45,8),flameMat=new T.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false});
 function limb(len,mat){const p=new T.Group(),m=new T.Mesh(limbGeo,mat);m.scale.y=len;m.position.y=-len/2;m.castShadow=true;p.add(m);return p}
 function makeStick(team){
-  const mat=teamMat[team],g=new T.Group(),body=new T.Group();g.add(body);
+  const mat=teamMat[tk(team)],g=new T.Group(),body=new T.Group();g.add(body);
   const head=new T.Mesh(headGeo,mat);head.position.y=1.62;head.castShadow=true;body.add(head);
   const torso=limb(.52,mat);torso.position.y=1.43;body.add(torso);
   const lh=limb(.92,mat),rh=limb(.92,mat);lh.position.set(-.1,.92,0);rh.position.set(.1,.92,0);
@@ -512,6 +519,7 @@ const chars=[];
 const tickets={b:150,r:150},score={b:0,r:0},lv=W.map(()=>0);
 let state='menu',now=0,shake=0,wave=0,waveT=0;
 function spawnPoint(team){
+  if(G.mode==='ffa'&&state!=='menu'){let best=[0,0],bd=-1;for(let i=0;i<14;i++){const x=(Math.random()-.5)*104,z=(Math.random()-.5)*104;if(solid(x,.5,z)||cellAt(x,z))continue;let m=1e9;for(const o of chars)if(o.alive&&!o.dino&&o.team!==team)m=Math.min(m,Math.hypot(o.g.position.x-x,o.g.position.z-z));if(m>bd){bd=m;best=[x,z]}}return best}
   if(G.hold&&BLD){if(team==='b'){const s=BLD.start;return [s[0]+Math.random()*(s[2]-s[0]),s[1]+Math.random()*(s[3]-s[1])]}return edgePoint()}
   const foe=team==='b'?'r':'b';
   const owned=posts.filter(p=>p.owner===team&&!chars.some(c=>c.alive&&c.team===foe&&Math.hypot(c.g.position.x-p.x,c.g.position.z-p.z)<16));
@@ -524,7 +532,7 @@ function addChar(team,name,isPlayer=false){const c={nid:NID++,team,name,isPlayer
 const player=addChar('b','You',true);player.g.visible=false;setGun(player,0);
 let nameN=0;
 function clearBots(team){for(let i=chars.length-1;i>=0;i--){const c=chars[i];if(!c.isPlayer&&(!team||c.team===team)){if(c.veh)exitVeh(c);scene.remove(c.g);chars.splice(i,1)}}}
-function addBot(team){const c=addChar(team,botName(nameN));c.ni=nameN;nameN++;spawn(c);return c}
+function addBot(team){const c=addChar(team,botName(nameN));if(team==='f')c.team='f'+c.nid;c.ni=nameN;nameN++;spawn(c);return c}
 
 function los(a,b){const pv=PASSB;PASSB=true;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.hypot(dx,dy,dz),n=Math.ceil(d/.8);for(let i=1;i<n;i++){const t=i/n;if(solid(a.x+dx*t,a.y+dy*t,a.z+dz*t)){PASSB=pv;return false}}PASSB=pv;return true}
 function canSee(a,b){if(!los(a,b))return false;const dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz;if(dd<36||a.y>3||b.y>3.5)return true;
@@ -551,7 +559,7 @@ function shotSound(c,w,from){const v=c.isPlayer?1:.8/(1+cam.position.distanceTo(
 
 const boltGeo=new T.BoxGeometry(.06,.06,1),coreMat=new T.MeshBasicMaterial({color:0xffffff});
 const add=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false});
-const glowMat={b:add(0x4aa8ff),r:add(0xff3b2a),rocket:add(0xff9a2a)};
+const glowMat={b:add(0x4aa8ff),r:add(0xff3b2a),f:add(0xffc040),rocket:add(0xff9a2a)};
 const colMat={};const cmat=c=>colMat[c]||(colMat[c]=add(c));
 const bolts=[],beams=[];
 // a throwing star: four steel blades around a dark hub, spun flat as it flies
@@ -561,7 +569,7 @@ const STAR=(()=>{const g=new T.Group(),m=new T.MeshLambertMaterial({color:0xd9e2
 function fire(c,from,dir,w,dmg){
   const g=new T.Group();let spinM=null;
   if(w.star){spinM=STAR.clone();g.add(spinM)}else{const core=new T.Mesh(boltGeo,coreMat);core.scale.set(w.thick,w.thick,w.len);g.add(core);
-  const gl=new T.Mesh(boltGeo,w.bolt?cmat(w.bolt):w.rocket?glowMat.rocket:glowMat[c.team]);gl.scale.set(3.2*w.thick,3.2*w.thick,w.len*1.15);g.add(gl)}
+  const gl=new T.Mesh(boltGeo,w.bolt?cmat(w.bolt):w.rocket?glowMat.rocket:glowMat[tk(c.team)]);gl.scale.set(3.2*w.thick,3.2*w.thick,w.len*1.15);g.add(gl)}
   g.position.copy(from);g.lookAt(from.x+dir.x,from.y+dir.y,from.z+dir.z);scene.add(g);
   bolts.push({g,v:dir.clone().multiplyScalar(w.speed),team:c.team,owner:c,dmg,splash:w.splash||0,life:w.homing?4:w.bounce?3:2.2,bounce:w.bounce||0,homing:!!w.homing,slow:!!w.slow,tgt:null,trail:0,spinM});
 }
@@ -581,7 +589,7 @@ function lightning(a,b,mat){const n=6,pts=[a];for(let i=1;i<n;i++){const p=a.clo
 function hurt(h,d,c,head){if(h.v)damageVeh(h.v,d,c);else damage(h.e,d*(head?2:1),c,head)}
 function hitscan(c,from,dir,dmg){const r=trace(from,dir,c.team,220,false);
   for(const h of r.hits){hurt(h,dmg,c,h.head);spark(h.p,0xfff4c2,7,4)}if(!r.hits.length)spark(r.end,0xffd27a,6,5);
-  beam(from,r.end,glowMat[c.team],.18,.3)}
+  beam(from,r.end,glowMat[tk(c.team)],.18,.3)}
 function rail(c,from,dir,dmg){const r=trace(from,dir,c.team,220,true);
   for(const h of r.hits){if(h.v)damageVeh(h.v,dmg,c);else damage(h.e,dmg*(h.head?1.5:1),c,h.head);spark(h.p,0xbffaff,9,5)}spark(r.end,0x9ff6ff,10,6);
   beam(from,r.end,cmat(0x5ff2ff),.32,.45);const d=cam.position.distanceTo(from);shake=Math.max(shake,c.isPlayer?.12:.08/(1+d*.1))}
@@ -600,7 +608,7 @@ function shoot(c,from,base,w,dm,spr){
     if(w.kind==='hitscan')hitscan(c,from,dir,dm);else if(w.kind==='rail')rail(c,from,dir,dm);else if(w.kind==='freeze')freezeRay(c,from,dir,dm);else if(w.kind==='zap')zap(c,from,dir,dm);else fire(c,from,dir,w,dm)}
   if(w.kind!=='freeze')flash(from,c.team,w);shotSound(c,w,from);c.sc=((c.sc|0)+1)&255;if(NET.cl&&c.isPlayer)netShot(from,base,W.indexOf(w),dm,spr)}
 const flashGeo=new T.SphereGeometry(.13,8,6),flashes=[];
-function flash(p,team,w){const m=new T.Mesh(flashGeo,w.bolt?cmat(w.bolt):w.rocket?glowMat.rocket:glowMat[team]);m.position.copy(p);m.scale.setScalar(w.pel>1||w.rocket||w.scope||w.kind==='rail'?1.8:1);scene.add(m);flashes.push({m,t:.06})}
+function flash(p,team,w){const m=new T.Mesh(flashGeo,w.bolt?cmat(w.bolt):w.rocket?glowMat.rocket:glowMat[tk(team)]);m.position.copy(p);m.scale.setScalar(w.pel>1||w.rocket||w.scope||w.kind==='rail'?1.8:1);scene.add(m);flashes.push({m,t:.06})}
 const sparkGeo=new T.BoxGeometry(.1,.1,.1),sparkMats={},sparks=[];
 function spark(p,color,n=6,pow=6){const m=sparkMats[color]||(sparkMats[color]=new T.MeshBasicMaterial({color}));
   for(let i=0;i<n;i++){const s=new T.Mesh(sparkGeo,m);s.position.copy(p);scene.add(s);sparks.push({s,v:new T.Vector3((Math.random()-.5)*pow,Math.random()*pow*.8,(Math.random()-.5)*pow),life:.35+Math.random()*.2})}}
@@ -612,9 +620,9 @@ function explode(p,b){
   for(const c of chars){if(!c.alive||c.team===b.team||c.veh&&c.veh.type==='tank')continue;const q=chest(c),dd=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(dd<b.splash&&los(p,q))damage(c,b.dmg*(1-dd/b.splash*.6),b.owner,false)}
   for(const v of vehicles){if(v.type!=='tank'||v.dead||v.off||v.team===b.team)continue;const dd=Math.hypot(v.p.x-p.x,v.p.z-p.z);if(dd<b.splash+2)damageVeh(v,b.dmg*(1-clamp(dd-1.5,0,b.splash)/b.splash*.6),b.owner)}}
 
-const nadeGeo=new T.SphereGeometry(.13,10,8),nadeMat=L(0x3f5a2c),ledMat={b:new T.MeshBasicMaterial({color:0x7fc0ff}),r:new T.MeshBasicMaterial({color:0xff6a5a})},ledGeo=new T.SphereGeometry(.05,6,5);
+const nadeGeo=new T.SphereGeometry(.13,10,8),nadeMat=L(0x3f5a2c),ledMat={b:new T.MeshBasicMaterial({color:0x7fc0ff}),r:new T.MeshBasicMaterial({color:0xff6a5a}),f:new T.MeshBasicMaterial({color:0xffd070})},ledGeo=new T.SphereGeometry(.05,6,5);
 const gren=[];
-function throwNade(c,from,vel,fuse){const m=new T.Mesh(nadeGeo,nadeMat);m.castShadow=true;const led=new T.Mesh(ledGeo,ledMat[c.team]);led.position.y=.12;m.add(led);m.position.copy(from);scene.add(m);
+function throwNade(c,from,vel,fuse){const m=new T.Mesh(nadeGeo,nadeMat);m.castShadow=true;const led=new T.Mesh(ledGeo,ledMat[tk(c.team)]);led.position.y=.12;m.add(led);m.position.copy(from);scene.add(m);
   gren.push({m,led,v:vel,team:c.team,owner:c,fuse});c.nades--;if(NET.host)netEv(['n',c.nid,c.team,...[from.x,from.y,from.z,vel.x,vel.y,vel.z,fuse].map(v=>Math.round(v*10))]);else if(NET.cl&&c.isPlayer)netNadeOut(from,vel,fuse);c.ncd=1;tone('triangle',300,500,.1,c.isPlayer?.15:.06)}
 function updNades(dt){
   for(let i=gren.length-1;i>=0;i--){const g=gren[i],p=g.m.position,v=g.v;g.fuse-=dt;
@@ -643,10 +651,10 @@ function buildTank(x,z,team,yaw){const g=new T.Group();world.add(g);
   const m=(geo,mat,px,py,pz,sx,sy,sz,par)=>{const o=new T.Mesh(geo,mat);o.position.set(px,py,pz);o.scale.set(sx,sy,sz);o.castShadow=true;par.add(o);return o};
   const hull=new T.Group();g.add(hull);
   m(UB,VM.hull,0,.4,0,3,.8,4.4,hull);const nose=m(UB,VM.hull,0,.5,2.45,2.6,.5,1,hull);nose.rotation.x=.35;
-  m(UB,teamMat[team],0,.82,-1,3.05,.08,1.2,hull);
+  m(UB,teamMat[tk(team)],0,.82,-1,3.05,.08,1.2,hull);
   for(const [a,b] of [[-1.1,-1.6],[1.1,-1.6],[-1.1,1.6],[1.1,1.6]]){m(UC,VM.dk,a,-.05,b,.5,.2,.5,hull);const gl=m(UC,VM.glow,a,-.17,b,.42,.05,.42,hull);gl.castShadow=false}
   const tur=new T.Group();tur.position.y=1.1;g.add(tur);
-  m(UB,VM.dk,0,0,0,1.8,.7,2,tur);m(UB,teamMat[team],0,.36,-.5,1.82,.06,.6,tur);
+  m(UB,VM.dk,0,0,0,1.8,.7,2,tur);m(UB,teamMat[tk(team)],0,.36,-.5,1.82,.06,.6,tur);
   const gunp=new T.Group();gunp.position.set(0,.05,.9);gunp.rotation.order='YXZ';tur.add(gunp);
   m(CY(.13,2.4,10),VM.mt,0,0,1.2,1,1,1,gunp);m(CY(.18,.3,10),VM.dk,0,0,2.4,1,1,1,gunp);
   const v={type:'tank',team,p:new T.Vector3(x,0,z),home:[x,z,yaw],g,hull,tur,gunp,yaw,tyaw:yaw,pitch:0,rider:null,cd:0,heat:0,hot:false,dead:0,hp:600,maxhp:600,bob:Math.random()*6,stuck:0,rev:0};
@@ -766,7 +774,7 @@ function damage(c,d,by,head){
   if(by&&by.isPlayer){hitT=.22;$('hitp').setAttribute('stroke',head?'#ffd23f':'#fff');tone('sine',head?1800:1300,head?1600:1100,.06,.18)}
   if(by&&by.remote&&by!==c)netEv(['h',by.nid,head?1:0,c.hp<=0?1:0]);
   if(!c.isPlayer&&by&&by.alive&&(!c.target||Math.random()<.6))c.target=by;
-  if(c.hp<=0){if(c.remote)netEv(['d',c.nid,by?String(by.name):'?',by?by.team:'r']);if(c.veh)exitVeh(c);c.wantVeh=null;c.alive=false;c.thrust=false;c.flame.visible=false;c.ice.visible=false;c.dead=0;c.deaths++;if(by)by.kills++;if(c.dino)dropAt(c.g.position);else feed(by||c,c,head);
+  if(c.hp<=0){if(c.remote)netEv(['d',c.nid,by?String(by.name):'?',by?by.team:'r']);if(c.veh)exitVeh(c);c.wantVeh=null;c.alive=false;c.thrust=false;c.flame.visible=false;c.ice.visible=false;c.dead=0;c.deaths++;if(by&&by!==c)by.kills++;if(c.dino)dropAt(c.g.position);else feed(by||c,c,head);
     if(c.isPlayer&&G.mode==='dino'){for(const k in perks)delete perks[k];c.maxhp=100}else if(c.remote&&G.mode==='dino'){c.perks={};c.maxhp=100}
     if(state!=='menu'){if(G.mode==='conquest')tickets[c.team]=Math.max(0,tickets[c.team]-1);else if(G.mode==='deathmatch')score[c.team==='b'?'r':'b']++}
     if(c.isPlayer){state='dead';deadT=5;deadBy=by?by.name:'?';deadByT=by?by.team:'r';setAim(false)}}}
@@ -1275,6 +1283,7 @@ const LODGE={x0:-18,x1:18,z0:-10,z1:10,H:4.3,wall:BM.wood,wall2:BM.wood2,slab:BM
 // ================= SETUP SCREEN =================
 const MODES=[{v:'dino',l:'Dino Rounds',d:'Endless rounds of dinosaurs. Earn points for hits and kills, then spend them on weapon stands, the mystery crate, perk machines, barricades and the upgrade station hidden underground. Every 5th round brings a T-Rex (an Alpha Raptor in Holdout). Pick Open field to fight across a whole map, or Holdout to defend a building: dinosaurs rip boards off the entrances and you hold USE to rebuild them. You start with a rifle; your loadout below is not used.'},{v:'conquest',l:'Conquest',d:'Capture command posts A, B and C. Every knockout and every post the enemy holds drains their reinforcements. Run them out to win.'},
   {v:'deathmatch',l:'Deathmatch',d:'No posts, just fighting. The first team to reach the knockout target wins.'},
+  {v:'ffa',l:'Free-for-all',d:'No teams: every stickman fights for themselves, and everyone you see is an enemy. The first to reach the knockout target wins. You can add bots, and it starts with none.'},
   {v:'shadow',l:'Shadow Strike',d:'Online Versus only, players against players. Stand still and you vanish completely. Move and everyone can see you. Each round, both teams start on opposite sides with nothing but shurikens. Knocked out means out until the next round. The last team standing wins the round.'},
   {v:'survival',l:'Survival',d:'Your team against red waves that get bigger every round. Knocked-out teammates come back when a wave is cleared. How many waves can you last?'}];
 function seg(id,opts,key){const el=$(id);el.innerHTML=opts.map(o=>`<button data-v="${o.v}" aria-pressed="${S[key]==o.v}">${o.l}</button>`).join('');
@@ -1291,13 +1300,14 @@ function renderSetup(){
   $('rowDred').style.display=S.mode==='dino'?'flex':'none';$('oDred').textContent=S.dred?S.dred:'None';$('rowJet').style.display=hs?'none':'flex';
   if(S.mode==='shadow'&&!NET.host){S.mode='conquest';save()}
   seg('sMode',NET.host?MODES:MODES.filter(m=>m.v!=='shadow'),'mode');
-  $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d;
+  $('modeDesc').textContent=MODES.find(m=>m.v===S.mode).d+(NET.host?' Pick teams and bots in the lobby.':'');
   $('oBlue').textContent=S.blue===1?'Just you':S.blue;$('go').textContent=NET.host?'Start battle':'Deploy';$('onl').textContent=NET.host?'Lobby':'Online';$('oRed').textContent=S.red;
   $('rowRed').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';$('rowUps').style.display=S.mode==='dino'?'none':'flex';
   $('rowTix').style.display=S.mode==='survival'||S.mode==='dino'?'none':'flex';
-  const shM=S.mode==='shadow',pvp=NET.host&&!netCoop();for(const id of ['oBlue','sDiff'])$(id).closest('.row').style.display=pvp?'none':'flex';$('sNades').closest('.row').style.display=shM?'none':'flex';
-  if(pvp)$('rowRed').style.display='none';if(shM){$('rowUps').style.display='none';$('rowJet').style.display='none'}
+  const shM=S.mode==='shadow',ffa=S.mode==='ffa',onl=NET.host;$('oBlue').closest('.row').style.display=onl||ffa?'none':'flex';$('sDiff').closest('.row').style.display=shM?'none':'flex';$('sNades').closest('.row').style.display=shM?'none':'flex';
+  $('rowFb').style.display=ffa&&!onl?'flex':'none';$('oFb').textContent=S.fb?S.fb:'None';if(onl||ffa)$('rowRed').style.display='none';if(onl&&S.mode==='dino')$('rowDred').style.display='none';if(shM){$('rowUps').style.display='none';$('rowJet').style.display='none'}
   if(shM){$('lTix').textContent='Rounds to win';seg('sTix',[3,5,7].map(v=>({v,l:v})),'rounds')}
+  else if(ffa){$('lTix').textContent='Knockouts to win';seg('sTix',[10,20,30,50].map(v=>({v,l:v})),'fkills')}
   else if(S.mode==='conquest'){$('lTix').textContent='Reinforcements';seg('sTix',[50,100,150,250].map(v=>({v,l:v})),'tix')}
   else{$('lTix').textContent='Knockouts to win';seg('sTix',[25,50,75,100].map(v=>({v,l:v})),'kills')}
   seg('sDiff',DIFF.map((d,i)=>({v:i,l:d.name})),'diff');
@@ -1308,7 +1318,7 @@ function renderSetup(){
 }
 $('wcards').onclick=e=>{const b=e.target.closest('.wc');if(!b)return;const i=+b.dataset.i,k=S.load.indexOf(i);
   if(k>=0){if(S.load.length>1)S.load.splice(k,1)}else{S.load.push(i);if(S.load.length>2)S.load.shift()}save();renderSetup()};
-document.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{const k=b.dataset.s;S[k]=clamp(S[k]+ +b.dataset.d,k==='dred'?0:1,16);save();renderSetup()});
+document.querySelectorAll('.step button').forEach(b=>b.onclick=()=>{const k=b.dataset.s,z=['dred','fb','bb','rb'].includes(k);S[k]=clamp(S[k]+ +b.dataset.d,z?0:1,z?15:16);save();renderSetup()});
 $('ctl').textContent=(isTouch?'Left thumb moves · right thumb looks · hold FIRE and drag it to steer · AIM zooms to first person · NADE throws a grenade · tap a weapon at the top to swap. Best played sideways.'
   :'WASD move · mouse look · left-click shoot · hold right-click to zoom aim · 1, 2 or Q swap weapons · G grenade · Shift sprint · Space jump.')+' Hold JUMP in the air to fly with your jetpack. Walk up to a turret or your team\'s hover tank and press '+(isTouch?'USE':'E')+' to hop in. Stairs with frames lead down into bunkers and tunnels. Glowing pads launch you onto rooftops and tree decks, bushes hide you from far-off enemies, and floating pickups give boosts.';
 
@@ -1320,25 +1330,25 @@ function deploy(cfg){cfg=cfg||spCfg();
   if(isTouch){try{const fs=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fs&&fs.then)fs.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(_){}}
   const hs=cfg.mode==='dino'&&cfg.arena==='hold',mp=hs?cfg.hmap:cfg.map;if(curMap!==mp)buildMap(mp);
   const sh=cfg.mode==='shadow';ghost(player,false);
-  G={mode:cfg.mode,diff:cfg.diff,ups:cfg.mode==='dino'||sh?0:cfg.ups,jet:hs||sh?0:cfg.jet,hold:hs&&!!BLD,nades:sh?0:cfg.nades,kills:cfg.kills,rounds:cfg.rounds||5};
+  const ffa=cfg.mode==='ffa';G={mode:cfg.mode,diff:cfg.diff,ups:cfg.mode==='dino'||sh?0:cfg.ups,jet:hs||sh?0:cfg.jet,hold:hs&&!!BLD,nades:sh?0:cfg.nades,kills:ffa?cfg.fkills||20:cfg.kills,rounds:cfg.rounds||5};
   if(BLD)resetHoldout();
   LOAD=G.mode==='dino'?[0]:sh?[SHUR]:S.load.slice();for(const k in perks)delete perks[k];for(const k in pap)delete pap[k];pts=500;dinoRound=0;toSpawn=0;breakT=0;rexQueue=0;instaT=dblT=0;ptAcc=0;setDinoWorld(G.mode==='dino');
   tickets.b=tickets.r=cfg.tix;score.b=score.r=0;drainT=0;heat.fill(0);hot.fill(false);lv.fill(0);wave=0;waveT=0;
   showPosts(G.mode==='conquest');
   for(const b of bolts)scene.remove(b.g);bolts.length=0;for(const g of gren)scene.remove(g.m);gren.length=0;feedEl.innerHTML='';
   state='play';for(const s of spots){clearSpot(s);s.t=Math.random()*2}
-  for(const v of vehicles){v.rider=null;v.dead=0;v.hp=v.maxhp;v.heat=0;v.hot=false;v.p.set(v.home[0],0,v.home[1]);v.yaw=v.tyaw=v.home[2];v.pitch=0;v.off=G.mode==='dino'&&v.type==='tank'||sh;v.g.visible=!v.off;v.tp=null;v.sc=0;v.rnid=0}
-  clearBots();nameN=0;NET.px.clear();NET.pup.clear();NET.dx.clear();NET.buyP=null;NET.by=null;NET.rp=-1;setTeam(player,NET.on?netMyTeam():'b');player.name=NET.on?myName:'You';
-  // online Versus is players against players: no bots on either side
-  if(!NET.cl&&!(NET.host&&!NET.coopNow)){const hb=NET.host?netHumans('b'):1,hr=NET.host?netHumans('r'):0;
-    for(let i=0;i<cfg.blue-hb;i++)addBot('b');
-    if(G.mode!=='survival')for(let i=0;i<(G.mode==='dino'?cfg.dred:cfg.red)-hr;i++)addBot('r')}
+  for(const v of vehicles){v.rider=null;v.dead=0;v.hp=v.maxhp;v.heat=0;v.hot=false;v.p.set(v.home[0],0,v.home[1]);v.yaw=v.tyaw=v.home[2];v.pitch=0;v.off=(G.mode==='dino'||ffa)&&v.type==='tank'||sh;v.g.visible=!v.off;v.tp=null;v.sc=0;v.rnid=0}
+  clearBots();nameN=0;NET.px.clear();NET.pup.clear();NET.dx.clear();NET.buyP=null;NET.by=null;NET.rp=-1;setTeam(player,ffa?'f'+player.nid:NET.on?netMyTeam():'b');player.name=NET.on?myName:'You';
+  // online, the host picks exactly how many bots each team gets; offline, team sizes count you and bots fill the rest
+  if(ffa&&!NET.cl)for(let i=0;i<(cfg.fb|0);i++)addBot('f');
+  else if(NET.host){if(!sh){for(let i=0;i<(cfg.bb|0);i++)addBot('b');if(G.mode==='dino')for(let i=0;i<(cfg.dred|0);i++)addBot('r');else if(G.mode!=='survival')for(let i=0;i<(cfg.rb|0);i++)addBot('r')}}
+  else if(!NET.cl){for(let i=0;i<cfg.blue-1;i++)addBot('b');if(G.mode!=='survival')for(let i=0;i<(G.mode==='dino'?cfg.dred:cfg.red);i++)addBot('r')}
   player.kills=player.deaths=0;
   if(NET.cl){player.alive=false;player.dead=9;player.g.visible=false;state='dead';deadT=0;NET.myLife=0}else spawn(player);player.w=-1;selectW(LOAD[0]);yaw=player.team==='r'?Math.PI:0;pitch=-.05;setAim(false);aimT=0;
   if(G.mode==='survival'&&!NET.cl)startWave();
   if(G.mode==='dino'){breakT=2.5;toast('Dino Rounds · get ready',0xffd23f)}
   if(sh){wave=0;waveT=NET.cl?0:4;toast('Shadow Strike · stand still to vanish',0xdfe8f0)}
-  $('mid').textContent=G.mode==='deathmatch'?`first to ${G.kills}`:'';$('shadowTag').style.display=sh?'block':'none';
+  $('mid').textContent=G.mode==='deathmatch'||ffa?`first to ${G.kills}`:'';$('shadowTag').style.display=sh?'block':'none';
   $('nade').style.display=G.nades?'grid':'none';
   over.style.display='none';hud.style.display='block';deadEl.style.display='none';if(isTouch){touchUI.style.display='block';stickHome()}
   if(!isTouch)try{const r=R.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}
@@ -1360,19 +1370,20 @@ function endGame(title,text,w){
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const V=(x,y,z)=>new T.Vector3(x,y,z),num=v=>{v=+v;return Number.isFinite(v)?v:0},TE=new TextEncoder();
 function botName(n){return NAMES[n%20]+(n>=20?' '+(1+(n/20|0)):'')}
-function setTeam(c,team){if(c.team===team)return;const o=teamMat[c.team],n=teamMat[team];c.g.traverse(m=>{if(m.material===o)m.material=n});c.team=team}
+function setTeam(c,team){if(c.team===team)return;const o=teamMat[tk(c.team)],n=teamMat[tk(team)];c.g.traverse(m=>{if(m.material===o)m.material=n});c.team=team}
 let myName='';try{myName=localStorage.getItem('stickfront-name')||''}catch(e){}
 if(!myName)myName='Player '+(10+Math.random()*90|0);
 const NET={status:'wait',room:null,gr:null,unsub:null,on:false,host:false,cl:false,code:'',gid:0,st:'lobby',win:'',coop:true,coopNow:true,cfg:null,gview:null,tm:'b',
   px:new Map(),pup:new Map(),ev:[],evOut:0,evSeq:0,shots:[],shSeq:0,sendT:0,adT:0,chkT:1,lastSent:'',lastAd:'',players:[],ads:[],
   myNid:0,myLife:0,myTpn:0,vi:null,vr:null,vrSeq:0,myPeer:'',names:{},hostName:'',hostTm:'b',hostSeen:0,msg:'',view:'',vkey:'',rd:false,seen:new Map(),allRd:false,note:'',noteT:0,joinT:0,codeIn:'',dx:new Map(),by:null,bySeq:0,buyP:null,rp:-1};
-const netCoop=()=>S.mode!=='shadow'&&(NET.coop||S.mode==='survival'||S.mode==='dino');
+// Survival and Dino Rounds put everyone on blue. In every other mode each player picks a team (or has none, in free-for-all).
+const netCoop=()=>S.mode==='survival'||S.mode==='dino';
 const DKINDS=['raptor','dilo','trike','alpha','rex'];
 const netMyTeam=()=>(NET.host?NET.coopNow:NET.coop)?'b':NET.tm;
 const netPeerTeam=pr=>NET.coopNow?'b':pr.tm==='r'?'r':'b';
 const netHumans=team=>(netMyTeam()===team?1:0)+NET.players.filter(p=>netPeerTeam(p.presence)===team).length;
 const gp=patch=>{if(NET.gr)NET.gr.presence(patch).catch(()=>{})};
-function spCfg(){return {rounds:S.rounds,mode:S.mode,map:S.map,hmap:S.hmap,arena:S.arena,diff:S.diff,ups:S.ups,jet:S.jet,nades:S.nades,tix:S.tix,kills:S.kills,blue:S.blue,red:S.red,dred:S.dred}}
+function spCfg(){return {fb:S.fb,fkills:S.fkills,bb:S.bb,rb:S.rb,rounds:S.rounds,mode:S.mode,map:S.map,hmap:S.hmap,arena:S.arena,diff:S.diff,ups:S.ups,jet:S.jet,nades:S.nades,tix:S.tix,kills:S.kills,blue:S.blue,red:S.red,dred:S.dred}}
 function netEv(d){if(NET.host&&NET.st==='play')NET.ev.push({t:now,d:[++NET.evOut,...d]})}
 function netDropChar(c){if(c.veh)exitVeh(c);scene.remove(c.g);const i=chars.indexOf(c);if(i>=0)chars.splice(i,1)}
 
@@ -1450,10 +1461,9 @@ function netStart(){if(!NET.host)return;
 function netOver(w){NET.st='over';NET.win=w||'';NET.sendT=0;netAd()}
 function netFromClient(p){const pr=p.presence;if(NET.st!=='play'||(state!=='play'&&state!=='dead'))return;
   let c=NET.pup.get(p.peer);const nm=String(pr.n).slice(0,16)||'Player';
-  if(!c){if(pr.j!==NET.gid)return;const team=netPeerTeam(pr);c=addChar(team,nm);c.remote=true;c.peer=p.peer;setGun(c,0);NET.pup.set(p.peer,c);c.pts=500;c.perks={};c.bySeq=Array.isArray(pr.by)?num(pr.by[0]):0;c.buyAck=null;
+  if(!c){if(pr.j!==NET.gid)return;const team=G.mode==='ffa'?'f':netPeerTeam(pr);c=addChar(team,nm);if(team==='f')c.team='f'+c.nid;c.remote=true;c.peer=p.peer;setGun(c,0);NET.pup.set(p.peer,c);c.pts=500;c.perks={};c.bySeq=Array.isArray(pr.by)?num(pr.by[0]):0;c.buyAck=null;
     c.lastSeq=(Array.isArray(pr.sh)?pr.sh:[]).reduce((m,e)=>Math.max(m,Array.isArray(e)?num(e[0]):0),0);c.vrSeq=Array.isArray(pr.vr)?num(pr.vr[0]):0;
     const size=team==='b'?NET.cfg.blue:G.mode==='survival'?999:NET.cfg.red;
-    if(chars.filter(o=>o.team===team&&!o.dino).length>size){const b=chars.find(o=>o.team===team&&!o.isPlayer&&!o.remote&&!o.dino&&!o.veh);if(b)netDropChar(b)}
     spawn(c);toast(`${nm} joined`,0x9fe6ff)}
   c.name=nm;const q=pr.p;c.rp=Number.isInteger(pr.rp)?pr.rp:-1;
   if(G.mode==='dino'&&Array.isArray(pr.by)&&num(pr.by[0])>(c.bySeq|0)){c.bySeq=num(pr.by[0]);c.buyAck=[c.bySeq,netBuy(c,INTER[pr.by[1]|0])?1:0];NET.sendT=0}
@@ -1472,10 +1482,10 @@ function netBuy(c,it){if(!it||!c.alive)return false;const p=c.g.position;if(Math
   if(it.shared){if(it.on&&!it.on())return false;const cost=it.cost();if(cost===null||(c.pts|0)<cost)return false;c.pts-=cost;it.act();return true}
   const cost=it.price|0;if(!cost||(c.pts|0)<cost)return false;c.pts-=cost;if(it.perk){c.perks[it.perk]=true;if(it.perk==='tough'){c.maxhp=200;c.hp=200}}return true}
 function netG(){const lob=NET.st==='lobby',c=lob?spCfg():NET.cfg;
-  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds}}
+  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds,fb:c.fb,fkills:c.fkills,bb:c.bb,rb:c.rb}}
 function netSnap(){const r=v=>Math.round(v*10),h=v=>Math.round((v||0)*100);
-  return {c:chars.filter(o=>!o.dino).map(o=>{const p=o.g.position;return [o.nid,o.team==='r'?1:0,o.ni===undefined?-1:o.ni,r(p.x),r(p.y),r(p.z),h(o.yaw),h(o.pitch),Math.max(0,Math.ceil(o.hp)),
-      (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0)|(o.hid?32:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0),o.tpn|0,G.mode==='dino'?(o.isPlayer?pts:o.pts|0):0]}),
+  return {c:chars.filter(o=>!o.dino).map(o=>{const p=o.g.position;return [o.nid,o.team==='r'?1:(o.team||'')[0]==='f'?2:0,o.ni===undefined?-1:o.ni,r(p.x),r(p.y),r(p.z),h(o.yaw),h(o.pitch),Math.max(0,Math.ceil(o.hp)),
+      (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0)|(o.hid?32:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0),o.tpn|0,G.mode==='dino'?(o.isPlayer?pts:o.pts|0):0,o.kills|0]}),
     v:vehicles.map(v=>[r(v.p.x),r(v.p.y),r(v.p.z),h(v.yaw),h(v.tyaw),h(v.pitch),v.dead>0?1:0,v.sc|0,v.rider?(v.rider.team==='r'?2:1):0,v.off?1:0,v.rider?v.rider.nid:0,Math.ceil(v.hp),Math.round(v.heat*100)+(v.hot?1000:0)]),
     p:posts.flatMap(s=>[Math.round(s.prog*100),s.owner==='b'?1:s.owner==='r'?2:0]),
     k:[tickets.b,tickets.r,score.b,score.r,wave,Math.ceil(waveT)],u:spots.map(s=>s.u?UPS.indexOf(s.u):-1),...(G.mode==='dino'?netDinoSnap(r):{})}}
@@ -1494,9 +1504,9 @@ function netAd(){if(!NET.room||!NET.host)return;const lob=NET.st==='lobby',c=lob
   const t=JSON.stringify(ad);if(t===NET.lastAd)return;NET.lastAd=t;NET.room.presence({ad}).catch(()=>{})}
 
 // ---- guest side ----
-function netCfgSafe(g){if(!['conquest','deathmatch','survival','dino','shadow'].includes(g.mode)||!MAPS[g.map]||MAPS[g.map].hold)return null;const dino=g.mode==='dino';
+function netCfgSafe(g){if(!['conquest','deathmatch','survival','dino','shadow','ffa'].includes(g.mode)||!MAPS[g.map]||MAPS[g.map].hold)return null;const dino=g.mode==='dino';
   const n=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?clamp(Math.round(v),a,b):d};
-  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5}}
+  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5,fkills:[10,20,30,50].includes(+g.fkills)?+g.fkills:20,fb:n(g.fb,0,15,0),bb:n(g.bb,0,15,0),rb:n(g.rb,0,15,0)}}
 function netFromHost(pr){const g=pr.g;NET.hostName=String(g.hn||'Host').slice(0,20);NET.coop=!!g.coop;if(pr.s)NET.hostUpd=performance.now();NET.st=String(g.st);NET.gview=g;
   NET.names=pr.nm&&typeof pr.nm==='object'?pr.nm:{};const pm=pr.pm&&typeof pr.pm==='object'?pr.pm:{};NET.myNid=num(pm[NET.myPeer])||0;
   const ev=Array.isArray(pr.ev)?pr.ev:[];
@@ -1536,7 +1546,7 @@ function netApply(s){
     if(mv&&player.veh!==mv){player.veh=mv;player.thrust=false;player.vx=player.vz=player.vy=0;setAim(false);if(mv.type==='turret')yaw=mv.yaw;else yaw=mv.tyaw;tone('square',300,500,.12,.12);toast(mv.type==='tank'?'Hover tank · E or USE to get out':'Turret · E or USE to get out',0x9fe6ff)}
     else if(!mv&&player.veh)player.veh=null}
   if(!Array.isArray(s.c))return;const seen=new Set();
-  for(const e of s.c){if(!Array.isArray(e)||e.length<14)continue;const nid=num(e[0]),team=e[1]?'r':'b',fl=num(e[9]);seen.add(nid);
+  for(const e of s.c){if(!Array.isArray(e)||e.length<14)continue;const nid=num(e[0]),team=e[1]===1?'r':e[1]===2?'f'+nid:'b',fl=num(e[9]);seen.add(nid);
     if(NET.myNid&&nid===NET.myNid){netMe(e,team);continue}
     let c=NET.px.get(nid);if(c&&c.team!==team){netDropChar(c);NET.px.delete(nid);c=null}
     if(!c){c=addChar(team,'');c.proxy=true;c.nid=nid;c.sc=num(e[11]);c.alive=false;c.dead=9;c.g.visible=false;c.g.position.set(num(e[3])/10,num(e[4])/10,num(e[5])/10);c.yaw=num(e[6])/100;NET.px.set(nid,c)}
@@ -1546,10 +1556,10 @@ function netApply(s){
     const al=!!(fl&1);
     if(al&&!c.alive){c.alive=true;c.dead=0;c.poof=false;c.body.rotation.set(0,0,0);c.body.position.y=0;c.g.position.set(c.tx,c.ty,c.tz);c.yaw=c.tyaw}
     else if(!al&&c.alive){c.alive=false;c.dead=0;c.thrust=false;c.flame.visible=false;c.ice.visible=false}
-    c.vis=!!(fl&2)||!!(fl&32);c.hid=!!(fl&32);c.thrust=!!(fl&4);c.frozen=fl&8?.3:0;c.jet.visible=!!(fl&16);c.shield=num(e[13]);
+    c.kills=num(e[16]);c.vis=!!(fl&2)||!!(fl&32);c.hid=!!(fl&32);c.thrust=!!(fl&4);c.frozen=fl&8?.3:0;c.jet.visible=!!(fl&16);c.shield=num(e[13]);
     const d=(num(e[11])-(c.sc|0)+256)&255;if(d>0&&d<12&&c.alive&&(c.vis||G.mode==='shadow'))for(let k=0;k<Math.min(d,3);k++)proxyShot(c);c.sc=num(e[11])&255}
   for(const [nid,c] of NET.px)if(!seen.has(nid)){netDropChar(c);NET.px.delete(nid)}}
-function netMe(e,team){if(player.team!==team)setTeam(player,team);if(G.mode==='dino'&&e.length>15){const np=num(e[15]);if(np>pts){ptAcc+=np-pts;ptT=1.2}pts=np}const al=!!(e[9]&1),life=num(e[12]);
+function netMe(e,team){if(player.team!==team)setTeam(player,team);if(G.mode==='ffa'&&e.length>16)player.kills=num(e[16]);if(G.mode==='dino'&&e.length>15){const np=num(e[15]);if(np>pts){ptAcc+=np-pts;ptT=1.2}pts=np}const al=!!(e[9]&1),life=num(e[12]);
   if(al&&life===NET.myLife&&num(e[14])!==NET.myTpn){NET.myTpn=num(e[14]);player.veh=null;player.g.position.set(num(e[3])/10,num(e[4])/10,num(e[5])/10);player.vy=player.vx=player.vz=0;player.g.visible=true}
   if(al&&life!==NET.myLife){NET.myLife=life;NET.myTpn=num(e[14]);spawn(player,[num(e[3])/10,num(e[5])/10]);yaw=team==='b'?0:Math.PI;pitch=-.05;if(state==='dead'){state='play';deadEl.style.display='none'}return}
   if(!al&&player.alive&&life===NET.myLife){player.veh=null;player.alive=false;player.thrust=false;player.flame.visible=false;player.ice.visible=false;player.dead=0;player.deaths++;state='dead';deadT=5;setAim(false);if(G.mode==='dino'){for(const k in perks)delete perks[k];player.maxhp=100}return}
@@ -1630,8 +1640,8 @@ function netTick(dt){if(!NET.on||!NET.gr)return;NET.sendT-=dt;NET.adT-=dt;const 
     NET.chkT-=dt;if(NET.chkT<=0){NET.chkT=1;if(NET.gr.peers().some(p=>!p.sameTab&&p.presence&&p.presence.g&&p.presence.gc===NET.code))NET.hostSeen=performance.now();
       else if(performance.now()-NET.hostSeen>8000)netLeave(`${NET.hostName||'The host'} left, so the game ended.`)}}}
 // ---- Shadow Strike: stand still to vanish, move to be seen; rounds where knocked-out players sit out ----
-const ghostMat={b:teamMat.b.clone(),r:teamMat.r.clone()};for(const m of Object.values(ghostMat)){m.transparent=true;m.opacity=.22;m.depthWrite=false}
-function ghost(c,on){if(!!c.ghostOn===on)return;c.ghostOn=on;c.g.traverse(m=>{if(!m.isMesh)return;if(on&&m.material===teamMat[c.team])m.material=ghostMat[c.team];else if(!on&&m.material===ghostMat[c.team])m.material=teamMat[c.team]})}
+const ghostMat={b:teamMat.b.clone(),r:teamMat.r.clone(),f:teamMat.f.clone()};for(const m of Object.values(ghostMat)){m.transparent=true;m.opacity=.22;m.depthWrite=false}
+function ghost(c,on){if(!!c.ghostOn===on)return;c.ghostOn=on;c.g.traverse(m=>{if(!m.isMesh)return;if(on&&m.material===teamMat[tk(c.team)])m.material=ghostMat[tk(c.team)];else if(!on&&m.material===ghostMat[tk(c.team)])m.material=teamMat[tk(c.team)]})}
 function shadowUpdate(dt){
   for(const c of chars){if(c.dino)continue;const p=c.g.position,lp=c.lp||(c.lp={x:p.x,y:p.y,z:p.z}),sp=Math.hypot(p.x-lp.x,p.y-lp.y,p.z-lp.z)/Math.max(dt,1e-3);lp.x=p.x;lp.y=p.y;lp.z=p.z;
     if(!(NET.cl&&c.proxy)){if(!c.alive||sp>.7)c.stillT=0;else c.stillT=(c.stillT||0)+dt;c.hid=c.alive&&c.stillT>.35}
@@ -1646,7 +1656,8 @@ function shadowTick(dt){if(waveT>0){waveT-=dt;if(waveT<=0)shadowStart();return}
   const w=ab?'b':ar?'r':null;if(w)score[w]++;
   if(w&&score[w]>=G.rounds){finish(w);return}
   toast(w?`${w==='b'?'Blue':'Red'} wins round ${wave}`:`Round ${wave} is a draw`,w==='b'?0x7cc4ff:w==='r'?0xff8a7a:0xdfe8f0);waveT=4}
-function finish(w){const me=player.team;if(G.mode==='shadow'){const o=w==='b'?'r':'b';return endGame(w===me?'VICTORY':'DEFEAT',`${w==='b'?'Blue':'Red'} won ${score[w]} rounds to ${score[o]}.`,w)}if(G.mode==='dino'){const n=Math.max(0,dinoRound-1);return endGame('EXTINCT',`Your team survived ${n} round${n===1?'':'s'} of dinosaurs. You scored ${pts.toLocaleString()} points.`)}if(w!=='b'&&w!=='r'){const n=Math.max(0,wave-1);return endGame('GAME OVER',`Your team survived ${n} wave${n===1?'':'s'} and fell on wave ${wave}.`,'s')}
+function ffaLeader(){let top=null;for(const c of chars)if(!c.dino&&(c.team||'')[0]==='f'&&(!top||(c.kills|0)>(top.kills|0)||(c.kills|0)===(top.kills|0)&&c.isPlayer))top=c;return top}
+function finish(w){const me=player.team;if(G.mode==='ffa'){const wc=chars.find(c=>c.team===w),nm=wc?(wc.isPlayer?'You':wc.name):'Someone';return endGame(w===me?'VICTORY':'DEFEAT',`${nm} reached ${G.kills} knockouts first. You got ${player.kills|0}.`,w)}if(G.mode==='shadow'){const o=w==='b'?'r':'b';return endGame(w===me?'VICTORY':'DEFEAT',`${w==='b'?'Blue':'Red'} won ${score[w]} rounds to ${score[o]}.`,w)}if(G.mode==='dino'){const n=Math.max(0,dinoRound-1);return endGame('EXTINCT',`Your team survived ${n} round${n===1?'':'s'} of dinosaurs. You scored ${pts.toLocaleString()} points.`)}if(w!=='b'&&w!=='r'){const n=Math.max(0,wave-1);return endGame('GAME OVER',`Your team survived ${n} wave${n===1?'':'s'} and fell on wave ${wave}.`,'s')}
   const o=w==='b'?'r':'b',tt=w===me?'VICTORY':'DEFEAT';
   if(G.mode==='conquest')endGame(tt,`The ${o==='r'?'red':'blue'} army ran out of reinforcements.`,w);
   else endGame(tt,`${w==='b'?'Blue':'Red'} reached ${G.kills} knockouts first, ${score[w]} to ${score[o]}.`,w)}
@@ -1676,19 +1687,32 @@ function segEl(opts,cur,fn){const d=hh('div',{cls:'seg'});for(const [v,l] of opt
 function playerRows(list){return list.map(([n,t,you,rd])=>hh('div',{cls:'ol-row'},hh('span',null,dot(t),hh('b',{text:n}),you?' (you)':''),rd==='host'?hh('span',{cls:'ol-tag hs',text:'Host'}):rd?hh('span',{cls:'ol-tag rd',text:'Ready'}):hh('span',{cls:'ol-tag',text:'Not ready'})))}
 function onlineRender(){const el=$('online');if(el.hidden)return;
   const view=!NET.on?'b':NET.host?'h':'g';
-  const key=JSON.stringify([view,NET.status,NET.ads,NET.msg,NET.tm,NET.coop,NET.st,NET.hostName,S.mode,S.map,S.blue,S.red,S.diff,S.load,NET.players.map(p=>[p.presence.n,p.presence.tm,!!p.presence.rd]),NET.rd,NET.note,!NET.gview&&NET.cl&&performance.now()-NET.joinT>8000]);
+  const gv=NET.gview,key=JSON.stringify([gv&&[gv.mode,gv.map,gv.bb,gv.rb,gv.fb,gv.dred,gv.coop,gv.st],S.bb,S.rb,S.fb,S.dred,S.fkills,S.rounds,S.arena,S.hmap,NET.hostTm,view,NET.status,NET.ads,NET.msg,NET.tm,NET.coop,NET.st,NET.hostName,S.mode,S.map,S.blue,S.red,S.diff,S.load,NET.players.map(p=>[p.presence.n,p.presence.tm,!!p.presence.rd]),NET.rd,NET.note,!NET.gview&&NET.cl&&performance.now()-NET.joinT>8000]);
   if(view==='b'&&NET.view==='b'&&key===NET.vkey)return;if(key===NET.vkey)return;
   const keepName=view==='b'&&NET.view==='b'&&$('olName');NET.view=view;NET.vkey=key;
   if(keepName){$('olGames').replaceChildren(...gamesList());$('olHost').disabled=NET.status!=='ok';$('olStatus').textContent=statusText();$('olCodeBtn').disabled=NET.status!=='ok';return}
   el.replaceChildren();
-  const T_=t=>t==='r'?'Red':'Blue',modeL=m=>(MODES.find(x=>x.v===m)||{}).l||m,teamPick=()=>hh('div',{cls:'row'},hh('label',{text:'Your team'}),segEl([['b','Blue'],['r','Red']],NET.tm,v=>{NET.tm=v;gp({tm:v});onlineRender()}));
+  const T_=t=>t==='r'?'Red':'Blue',modeL=m=>(MODES.find(x=>x.v===m)||{}).l||m,teamPick=()=>hh('div',{cls:'row'},hh('label',{text:'Your team'}),segEl([['b','Blue'],['r','Red']],NET.tm,v=>{NET.tm=v;gp({tm:v});NET.vkey='';onlineRender()}));
+  // who is on which team, with each team's bots; the host also gets the bot counts to change
+  const lineup=(pl,g,ctl)=>{const ffa=g.mode==='ffa',coop=g.mode==='survival'||g.mode==='dino',sh=g.mode==='shadow',n=v=>clamp(num(v)|0,0,15);
+    const step=(label,key)=>ctl?hh('div',{cls:'row'},hh('label',{text:label}),hh('div',{cls:'step'},
+      hh('button',{text:'−','aria-label':'Fewer '+label.toLowerCase(),on:()=>{S[key]=clamp(S[key]-1,0,15);save();NET.vkey='';NET.sendT=0;onlineRender()}}),hh('output',{text:String(S[key])}),
+      hh('button',{text:'+','aria-label':'More '+label.toLowerCase(),on:()=>{S[key]=clamp(S[key]+1,0,15);save();NET.vkey='';NET.sendT=0;onlineRender()}}))):null;
+    const box=(t,title,rows,bots,empty)=>hh('div',{cls:'ol-team '+t},hh('h3',{text:title+` · ${rows.length+bots}`}),...playerRows(rows),bots?hh('div',{cls:'ol-row ol-bots',text:`+ ${bots} bot${bots===1?'':'s'}`}):null,!rows.length&&!bots?hh('p',{cls:'ol-note',text:empty||'Nobody yet'}):null);
+    const sec=hh('section',null,hh('h2',{text:ffa?'Players':'Teams'})),ap=sec.append.bind(sec);sec.append=(...k)=>ap(...k.filter(x=>x!=null&&x!==false));
+    if(ffa){sec.append(hh('p',{cls:'desc',text:'No teams: everyone fights everyone.'}),hh('div',{cls:'ol-teams one'},box('f','Everyone',pl,n(g.fb))),step('Bots','fb'));return sec}
+    const B=pl.filter(q=>q[1]==='b'),R=pl.filter(q=>q[1]==='r');
+    if(coop){sec.append(hh('p',{cls:'desc',text:g.mode==='dino'?'Dino Rounds is co-op, so everyone is on blue.':'Survival is co-op, so everyone is on blue against red waves.'}),
+      hh('div',{cls:'ol-teams'},box('b','Blue team',B,n(g.bb)),g.mode==='dino'?box('r','Red stickmen',[],n(g.dred),'None, just dinosaurs'):box('r','Red waves',[],0,'Red bots come in waves')),step('Blue bots','bb'),g.mode==='dino'?step('Red stickmen','dred'):null);return sec}
+    sec.append(hh('div',{cls:'ol-teams'},box('b','Blue team',B,sh?0:n(g.bb)),box('r','Red team',R,sh?0:n(g.rb))),teamPick(),
+      sh?hh('p',{cls:'ol-note',text:'Shadow Strike is players only, no bots.'}):step('Blue bots','bb'),sh?null:step('Red bots','rb'));return sec};
   if(view==='b'){
     el.append(hh('div',{cls:'head'},hh('h1',{text:'ONLINE'}),hh('button',{cls:'big alt',text:'Back',on:showSetup})));
     if(NET.msg)el.append(hh('p',{cls:'ol-note ol-warn',text:NET.msg}));
     const inp=hh('input',{id:'olName',maxlength:'16',value:myName,'aria-label':'Your name',autocomplete:'off'});
     inp.oninput=()=>{const v=inp.value.trim().slice(0,16);if(v){myName=v;try{localStorage.setItem('stickfront-name',v)}catch(e){}}};
     el.append(hh('section',null,hh('h2',{text:'Your name'}),inp,hh('p',{cls:'ol-note',text:'Other players see this name in the lobby and the knockout feed.'})));
-    el.append(hh('section',null,hh('h2',{text:'Host a game'}),hh('p',{cls:'ol-note',text:'Your friends join from their own phones or computers. The battle uses the map, game type, team sizes and difficulty from the setup screen, and bots fill any empty spots. Keep this screen open while you host: if you leave or lock your phone, the game pauses for everyone.'}),
+    el.append(hh('section',null,hh('h2',{text:'Host a game'}),hh('p',{cls:'ol-note',text:'Your friends join from their own phones or computers. Pick the map and game type in the setup screen. In your lobby, everyone picks a team and you choose how many bots each team gets. Keep this screen open while you host: if you leave or lock your phone, the game pauses for everyone.'}),
       hh('button',{cls:'big',id:'olHost',text:'Host a game',disabled:NET.status!=='ok',on:()=>netHost()})));
     el.append(hh('section',null,hh('h2',{text:'Join a game'}),hh('div',{id:'olGames'},...gamesList()),hh('p',{cls:'ol-note',id:'olStatus',text:statusText()})));
     const ci=hh('input',{id:'olCode',maxlength:'8',value:NET.codeIn,placeholder:'e.g. K3P9Q','aria-label':'Game code',autocomplete:'off',autocapitalize:'characters'});ci.oninput=()=>{NET.codeIn=ci.value};
@@ -1697,31 +1721,29 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     el.append(hh('section',null,hh('h2',{text:'Join with a code'}),hh('p',{cls:'ol-note',text:'If your friend\'s game isn\'t in the list above, type the code shown on their lobby screen.'}),hh('div',{cls:'row'},ci,hh('button',{cls:'big',id:'olCodeBtn',text:'Join',disabled:NET.status!=='ok',on:tryCode}))));
     el.append(hh('p',{cls:'help',text:'To play together, share this page with your friends from the Share button. Each friend opens it on their own device, taps Online, and joins your game.'}));
   }else if(view==='h'){
-    const coop=netCoop(),dino=S.mode==='dino';
+    const coop=netCoop(),ffa=S.mode==='ffa',sh=S.mode==='shadow',dino=S.mode==='dino';
     el.append(hh('div',{cls:'head'},hh('h1',{text:'YOUR GAME'}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
     const pl=[[myName,coop?'b':NET.tm,1,'host'],...NET.players.map(p=>[String(p.presence.n).slice(0,16),coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])],{n:wn,r:wr}=lobbyCount();
-    el.append(hh('section',null,hh('h2',{text:'Game code'}),hh('div',{cls:'ol-codeRow'},hh('div',{cls:'ol-code',text:NET.code.toUpperCase()}),(()=>{const b=hh('button',{cls:'big alt',text:'Copy','aria-label':'Copy the game code'});b.onclick=()=>copyCode(b);return b})()),hh('p',{cls:'ol-note',text:'Friends see your game under Join a game. If it doesn\'t show for them, they can type this code instead.'})));
+    el.append(hh('section',null,hh('h2',{text:'Game code'}),hh('div',{cls:'ol-codeRow'},hh('div',{cls:'ol-code',text:NET.code.toUpperCase()}),(()=>{const b=hh('button',{cls:'big alt',text:'Copy','aria-label':'Copy the game code'});b.onclick=()=>copyCode(b);return b})()),hh('p',{cls:'ol-note',text:NET.p2p?'Text this code to your friends. They type it under Join with a code.':'Friends see your game under Join a game. If it doesn\'t show for them, they can type this code instead.'})));
     if(NET.note&&performance.now()-NET.noteT<9000)el.append(hh('p',{cls:'ol-note ol-warn',text:NET.note}));
-    el.append(hh('section',null,hh('h2',{text:`Waiting room · ${pl.length} player${pl.length===1?'':'s'}`+(wn?` · ${wr} of ${wn} ready`:'')}),...playerRows(pl),wn?null:hh('p',{cls:'ol-note',text:'Waiting for friends to join. They open this page, tap Online, and pick your game or type your code.'})));
-    const ts=hh('section',null,hh('h2',{text:'Teams'}),hh('div',{cls:'row'},hh('label',{text:'Play as'}),segEl([[true,'Co-op'],[false,'Versus']],NET.coop,v=>{NET.coop=v;gp({});NET.lastAd='';netAd();onlineRender()})),
-      hh('p',{cls:'desc',text:coop?'Everyone is on the blue team, fighting red bots together.':'Players pick blue or red and fight each other. Bots fill both teams.'}));
-    if(S.mode==='shadow')ts.append(hh('p',{cls:'ol-note ol-warn',text:'Shadow Strike is always Versus. Players pick blue or red below.'}));
-    if((S.mode==='survival'||dino)&&!NET.coop)ts.append(hh('p',{cls:'ol-note ol-warn',text:`${dino?'Dino Rounds':'Survival'} is always co-op, so everyone will be on blue.`}));
-    if(!coop)ts.append(teamPick());el.append(ts);
-    const teamsN={b:0,r:0};for(const q of pl)teamsN[q[1]]++;const shadowBad=S.mode==='shadow'&&(!teamsN.b||!teamsN.r);
-    el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:S.mode==='shadow'?`Shadow Strike on ${MAPS[S.map].name}. Players only, no bots. Stand still to vanish, move to be seen. Shurikens only. First team to win ${S.rounds} rounds wins.`:!coop?`${modeL(S.mode)} on ${MAPS[S.map].name}. Versus is players only: no bots on either team.`:dino?`Dino Rounds on ${MAPS[effMap()].name} · ${DIFF[S.diff].name}. Your team: ${S.blue} stickmen. Real players count first and bots fill the rest, so with 2 of you on a team of 4, 2 bots help out.`+(S.dred?` ${S.dred} red stickmen fight against you too.`:' No red stickmen, just dinosaurs.')+' Each player earns and spends their own points.'
-      :`${modeL(S.mode)} on ${MAPS[S.map].name} · ${DIFF[S.diff].name} bots. Blue team: ${S.blue} stickmen`+(S.mode==='survival'?'':` · Red team: ${S.red} stickmen`)+'. Those totals count real players first, and bots fill the rest. For example, with 3 people on a blue team of 10, you get 3 players and 7 bots.'}),shadowBad?hh('p',{cls:'ol-note ol-warn',text:'Shadow Strike needs at least one player on blue and one on red. Ask a friend to switch teams.'}):null,hh('button',{cls:'big alt',text:'Change settings',on:showSetup})));
-    el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(wn&&wr===wn?' rdy':''),text:wn&&wr===wn?'Start battle · everyone ready':'Start battle',disabled:shadowBad,on:()=>netStart()})),wn&&wr<wn?hh('p',{cls:'ol-note',text:`${wn-wr} player${wn-wr===1?' is':'s are'} not ready yet. You can still start, and they'll be pulled into the battle.`}):null);
+    el.append(lineup(pl,{mode:S.mode,bb:S.bb,rb:S.rb,fb:S.fb,dred:S.dred},true));
+    if(!wn)el.append(hh('p',{cls:'ol-note',text:'Waiting for friends to join. They open this page, tap Online, and type your code.'}));
+    const nB=pl.filter(q=>q[1]==='b').length,nR=pl.filter(q=>q[1]==='r').length;
+    const bad=sh?(!nB||!nR?'Shadow Strike needs at least one player on blue and one on red. Ask a friend to switch teams.':''):ffa?(pl.length+S.fb<2?'Free-for-all needs at least two fighters. Add bots, or wait for a friend.':''):coop?'':(!nB&&!S.bb?'Blue team is empty. Add blue bots, or have someone switch to blue.':!nR&&!S.rb?'Red team is empty. Add red bots, or have someone switch to red.':'');
+    const mapN=MAPS[effMap()].name,dif=DIFF[S.diff].name;
+    el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:sh?`Shadow Strike on ${mapN}. Players only, no bots. Stand still to vanish, move to be seen. Shurikens only. First team to win ${S.rounds} rounds wins.`
+      :ffa?`Free-for-all on ${mapN} · ${dif} bots. No teams. The first to ${S.fkills} knockouts wins.`:dino?`Dino Rounds on ${mapN} · ${dif}. Each player earns and spends their own points.`:`${modeL(S.mode)} on ${mapN} · ${dif} bots.`}),
+      bad?hh('p',{cls:'ol-note ol-warn',text:bad}):null,hh('button',{cls:'big alt',text:'Change settings',on:showSetup})));
+    el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(wn&&wr===wn?' rdy':''),text:wn&&wr===wn?'Start battle · everyone ready':'Start battle',disabled:!!bad,on:()=>netStart()})),wn&&wr<wn?hh('p',{cls:'ol-note',text:`${wn-wr} player${wn-wr===1?' is':'s are'} not ready yet. You can still start, and they'll be pulled into the battle.`}):null);
   }else{
     const g=NET.gview;
     el.append(hh('div',{cls:'head'},hh('h1',{text:`${NET.hostName||'Host'}'s game`.toUpperCase()}),hh('button',{cls:'big alt',text:'Leave',on:()=>netLeave()})));
     const lost=!g&&performance.now()-NET.joinT>8000;
     if(lost){const k=othersHere();el.append(hh('p',{cls:'ol-note ol-warn',text:k?`No game found with code ${NET.code.toUpperCase()}. ${k} other ${k===1?'person has':'people have'} Stickfront open, so check the code matches the one on the host's lobby screen.`:`No game found with code ${NET.code.toUpperCase()}, and nobody else has Stickfront open right now. The host must open this same page, signed in, with it shared to you.`}))}
     el.append(hh('p',{cls:'ol-note',text:!g?'Connecting to the host…':g.st==='play'?'Joining the battle…':`Waiting for ${NET.hostName} to start the battle.`+(g.mode?` ${modeL(g.mode)} on ${(MAPS[g.mode==='dino'&&g.arena==='hold'?g.hmap:g.map]||{name:''}).name} · ${g.coop?'Co-op':'Versus'}.`:'')}));
-    const pl=[[NET.hostName||'Host',NET.coop?'b':NET.hostTm,0,'host'],[myName,NET.coop?'b':NET.tm,1,NET.rd],...NET.players.map(p=>[String(p.presence.n).slice(0,16),NET.coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])];
+    const pl=[[NET.hostName||'Host',NET.coop?'b':NET.hostTm,0,'host'],[myName,NET.coop?'b':NET.tm,1,NET.rd],...NET.players.filter(p=>p.peer!==NET.myPeer).map(p=>[String(p.presence.n).slice(0,16),NET.coop?'b':p.presence.tm==='r'?'r':'b',0,!!p.presence.rd])];
     if(g&&g.st!=='play')el.append(hh('div',{cls:'ol-btns'},hh('button',{cls:'big'+(NET.rd?' rdy':''),text:NET.rd?'Ready ✓ · tap to undo':'I\'m ready',on:()=>{NET.rd=!NET.rd;gp({rd:NET.rd?1:0});NET.vkey='';onlineRender()}})),hh('p',{cls:'ol-note',text:NET.rd?`${NET.hostName||'The host'} can see you're ready.`:'Pick your loadout below, then tap I\'m ready so the host knows to start.'}));
-    el.append(hh('section',null,hh('h2',{text:`Waiting room · ${pl.length}`}),...playerRows(pl)));
-    if(!NET.coop)el.append(hh('section',null,hh('h2',{text:'Teams'}),teamPick()));
+    if(g)el.append(lineup(pl,g,false));
     const ld=hh('div',{cls:'seg'});W.forEach((w,i)=>w.hide||ld.append(hh('button',{'aria-pressed':String(S.load.includes(i)),text:w.name,on:()=>{const k=S.load.indexOf(i);if(k>=0){if(S.load.length>1)S.load.splice(k,1)}else{S.load.push(i);if(S.load.length>2)S.load.shift()}save();onlineRender()}})));
     el.append(hh('section',null,hh('h2',{text:'Loadout · pick 2'}),ld));
   }}
@@ -1744,7 +1766,7 @@ function loop(t){
   now+=dt;
   for(const c of chars){
     if(c.alive){timers(c,dt);if(c.isPlayer)playerUpdate(dt);else if(c.remote||c.proxy)netMover(c,dt);else if(c.dino)dinoAI(c,dt);else bot(c,dt)}
-    else if(c.dead<9){dying(c,dt);if(!c.isPlayer&&!c.proxy&&c.dead>5&&(state==='menu'||G.mode==='deathmatch'||G.mode==='dino'&&c.team==='r'||G.mode==='conquest'&&tickets[c.team]>0))spawn(c)}}
+    else if(c.dead<9){dying(c,dt);if(!c.isPlayer&&!c.proxy&&c.dead>5&&(state==='menu'||G.mode==='deathmatch'||G.mode==='ffa'||G.mode==='dino'&&c.team==='r'||G.mode==='conquest'&&tickets[c.team]>0))spawn(c)}}
   for(let i=chars.length-1;i>=0;i--){const c=chars[i];if(c.dino&&!c.alive&&c.dead>3.4){scene.remove(c.g);chars.splice(i,1)}}
   if(G.mode==='shadow'&&state!=='menu')shadowUpdate(dt);
   updVehicles(dt);updBolts(dt);updNades(dt);updSpots(dt);if(G.mode==='dino'&&state!=='menu'&&state!=='over')dinoUpdate(dt);
@@ -1759,7 +1781,7 @@ function loop(t){
       if(NET.cl)waveT=Math.max(0,waveT-dt);else if(waveT>0){waveT-=dt;if(waveT<=0)startWave()}else if(redLeft===0)waveT=6;
       $('mid').textContent=waveT>0?`Wave ${wave+1} in ${Math.ceil(waveT)}`:`Wave ${wave} · ${redLeft} red left`}
     if(state==='dead'){deadT-=dt;deadEl.style.display='block';
-      const canBack=G.mode==='deathmatch'||G.mode==='conquest'&&tickets[player.team]>0;
+      const canBack=G.mode==='deathmatch'||G.mode==='ffa'||G.mode==='conquest'&&tickets[player.team]>0;
       deadEl.innerHTML=NET.cl&&!NET.myLife?'Joining the battle…':`Knocked out by <span class="${deadByT==='b'?'b':'r'}">${esc(deadBy)}</span><br>`+(G.mode==='dino'?'You are down! You come back next round if a teammate survives':G.mode==='shadow'?'Out this round. You\'re back when the next round starts':sv?'You return when this wave is cleared':canBack?`Redeploying in ${Math.ceil(Math.max(0,deadT))}`:'');
       if(!sv&&G.mode!=='dino'&&deadT<=0&&canBack&&!NET.cl){spawn(player);state='play';deadEl.style.display='none'}}
     camUpdate(dt);const pv=player.veh;
@@ -1768,7 +1790,8 @@ function loop(t){
     $('hpfill').style.width=Math.max(0,player.hp/(player.maxhp||100)*100)+'%';$('hpfill').style.background=player.hp/(player.maxhp||100)>.5?'#8dff9a':player.hp>25?'#ffd23f':'#ff9a3b';
     $('shbar').style.display=player.shield>0?'block':'none';$('shfill').style.width=player.shield+'%';
     $('kd').textContent=player.veh&&player.veh.type==='tank'?`Tank ${Math.ceil(player.veh.hp)} / ${player.veh.maxhp} · K ${player.kills}`:`K ${player.kills} · D ${player.deaths}`;
-    const dn=G.mode==='dino';$('dhud').style.display=dn?'flex':'none';$('tix').style.display=dn?'none':'flex';
+    const dn=G.mode==='dino';$('dhud').style.display=dn?'flex':'none';$('tix').style.display=dn||G.mode==='ffa'?'none':'flex';
+    if(G.mode==='ffa'){const top=ffaLeader(),me=player.kills|0;$('mid').textContent=!top||top===player||top.kills===me?`You ${me} · leading · first to ${G.kills}`:`You ${me} · ${top.name} ${top.kills} · first to ${G.kills}`}
     if(dn){$('rnd').textContent=breakT>0&&dinoRound===0?'Get ready':`Round ${dinoRound}`;$('pts').textContent=pts.toLocaleString()+' pts';$('pop').textContent=ptAcc?`+${ptAcc}`:'';$('pop').style.opacity=Math.min(1,ptT*2)}
     const bs=player.alive?[...Object.keys(perks).map(k=>`<span style="color:#${PERKS[k].col.toString(16).padStart(6,'0')}">${PERKS[k].name}</span>`),instaT>0&&`<span style="color:#ff4040">Insta-Smash ${Math.ceil(instaT)}s</span>`,dblT>0&&`<span style="color:#ffd23f">Double Points ${Math.ceil(dblT)}s</span>`,player.dmgT>0&&`<span style="color:#ff8a2a">Damage ${Math.ceil(player.dmgT)}s</span>`,player.spdT>0&&`<span style="color:#5cf2ff">Speed ${Math.ceil(player.spdT)}s</span>`,player.coolT>0&&`<span style="color:#fff27a">No overheat ${Math.ceil(player.coolT)}s</span>`].filter(Boolean).join(''):'';
     if(bs!==buffStr){buffStr=bs;$('buffs').innerHTML=bs}
@@ -1796,6 +1819,7 @@ function loop(t){
     if(NET.cl);
     else if(G.mode==='conquest'){if(tickets.r<=0)finish('b');else if(tickets.b<=0)finish('r')}
     else if(G.mode==='deathmatch'){if(score.b>=G.kills)finish('b');else if(score.r>=G.kills)finish('r')}
+    else if(G.mode==='ffa'){const top=ffaLeader();if(top&&top.kills>=G.kills)finish(top.team)}
     else if(G.mode==='dino'){if(!chars.some(c=>c.team==='b'&&c.alive)){const n=Math.max(0,dinoRound-1);endGame('EXTINCT',`You survived ${n} round${n===1?'':'s'} of dinosaurs and scored ${pts.toLocaleString()} points.`)}}
     else if(!chars.some(c=>c.team==='b'&&c.alive))finish('s');
   }else{
