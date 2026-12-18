@@ -178,6 +178,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <p class="desc" id="modeDesc"></p>
     <div class="row" id="rowArena"><label>Arena</label><div class="seg" id="sArena"></div></div>
     <div class="row"><label>Map</label><div class="seg" id="sMap"></div></div>
+    <div class="row" id="rowSize"><label>Map size</label><div class="seg" id="sSize"></div></div>
     <p class="desc" id="mapDesc"></p>
     <div class="row"><label>Your team</label><div class="step"><button data-s="blue" data-d="-1" aria-label="Fewer teammates">−</button><output id="oBlue"></output><button data-s="blue" data-d="1" aria-label="More teammates">+</button></div></div>
     <div class="row" id="rowRed"><label>Enemy team</label><div class="step"><button data-s="red" data-d="-1" aria-label="Fewer enemies">−</button><output id="oRed"></output><button data-s="red" data-d="1" aria-label="More enemies">+</button></div></div>
@@ -223,7 +224,7 @@ resize();addEventListener('resize',resize);
 const hemi=new T.HemisphereLight(0xffe2c0,0x6b4a2e,0.8);scene.add(hemi);
 const sun=new T.DirectionalLight(0xfff0d8,0.85);sun.position.set(-40,60,-25);sun.castShadow=true;
 {const s=sun.shadow.camera;s.left=s.bottom=-72;s.right=s.top=72;s.far=220;const m=isTouch?1024:2048;sun.shadow.mapSize.set(m,m)}
-scene.add(sun);
+scene.add(sun);scene.add(sun.target);
 let hemiBase=.8;
 
 // ================= WORLD =================
@@ -231,6 +232,7 @@ let world=new T.Group();scene.add(world);
 let boxes=[],bushes=[],PADS=[],spots=[],SPOTS=[],curMap=null,vehicles=[],VEHP=[];
 const cells=new Map();const ck=(i,j)=>i*1000+j;
 const cellAt=(x,z)=>cells.get(ck(Math.floor((x+138)/3),Math.floor((z+138)/3)));
+let MS=60,RSEED=1,curSeed=0;const SIZES={small:60,medium:85,large:115};
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const L=c=>new T.MeshLambertMaterial({color:c});
 const FL=c=>new T.MeshLambertMaterial({color:c,flatShading:true});
@@ -331,7 +333,7 @@ function pyramid(cx,cz){const T_=[[20,2.5],[15,2.5],[10,2.5],[6,2.5]];
   addBox(cx,cz,6.4,6.4,.5,M.stone2,12.6);bat(UB,M.moss,cx,13.12,cz,5,.06,5)}
 
 // ---------- maps ----------
-const P=[[-34,-6],[0,4],[34,-2]];
+const P=[[-34,-6],[0,4],[34,-2]],BASEP=P.map(a=>a.slice());
 const G0=24;
 const MAPS={
  desert:{name:'Desert',desc:'Sunset canyon with rock caves, watchtowers, container stacks, and two underground bunkers plus trenches.',
@@ -343,7 +345,7 @@ const MAPS={
    addNet(-57,-33,1.4,tr,'trench');addNet(36,15,1.4,rot180(tr),'trench');
    SPOTS=[[-46,-38,4.5],[46,38,4.5],[-8,-24,4.5],[8,26,4.5],[-20,22,0],[20,-22,0],[-20,27,5],[20,-27,5],[44,-18,5.6],[-44,18,5.6],[-24,-12,0],[24,12,0],[-30,-44,0],[30,44,0],[-4.5,-25.5,-3.4],[4.5,25.5,-3.4],[-49.5,-28.5,-1.4],[49.5,28.5,-1.4]];
    buildGround(makeTex('#d6a46b',['110,70,35','255,232,195']));buildNets();
-   for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=92+Math.random()*18,h=12+Math.random()*24,w=8+Math.random()*8;bat(UC6,i%2?M.mesa1:M.mesa2,Math.cos(a)*r,h/2-1,Math.sin(a)*r,w,h,w,0,Math.random()*3,0,false)}
+   for(let i=0,N=ringN(30);i<N;i++){const a=i/N*Math.PI*2,r=MS+32+Math.random()*18,h=12+Math.random()*24,w=8+Math.random()*8;bat(UC6,i%2?M.mesa1:M.mesa2,Math.cos(a)*r,h/2-1,Math.sin(a)*r,w,h,w,0,Math.random()*3,0,false)}
    sandbags();VEHP=[[-34,6],[34,-14],[-6,-8],[6,16],[-22,-50],[22,50]];for(const [x,z] of VEHP.slice(0,4))buildTurret(x,z);buildTank(-22,-50,'b',0);buildTank(22,50,'r',Math.PI);rack(1,-12,-46);rack(2,12,-46);rack(5,-30,-23);rack(6,30,-32);perkM('tough',-6,-44);perkM('cool',20,-6);perkM('dshot',-24,36);perkM('swift',36,-36);perkM('wind',-48,-8);rack(3,-7,-22.8,4.5);crateAt(-20,4);papAt(-4.5,-19.5,-3.4);barricade(-13.5,-37.5,3,3,3.4,750);barricade(13.5,-37.5,3,3,3.4,750);barricade(0,-10.5,6,3,3.4,1000);grate(0,-22.5,6,3);cave(-20,22,1);cave(20,-22,-1);
    tower(-46,-38,4.5,0,1);tower(46,38,4.5,0,-1);tower(-8,-24,4.5,1,0);tower(8,26,4.5,-1,0);
    yard(1);yard(-1);
@@ -354,7 +356,8 @@ const MAPS={
      if(t<.38){w=d=h=1.5;mat=M.crate}else if(t<.62){const l=rnd()<.5;w=l?6:.6;d=l?.6:6;h=2.6;mat=M.wall}else if(t<.72){const l=rnd()<.5;w=l?7:2.8;d=l?2.8:7;h=2.8;mat=M.box}else{const r=1.2+rnd()*1.6;if(overlaps(x,z,r*1.5,r*1.5))continue;addRock(x,z,r);n++;continue}
      if(overlaps(x,z,w,d))continue;addBox(x,z,w,d,h,mat);
      if(mat===M.crate){if(rnd()<.4)addBox(x,z,1.5,1.5,1.5,M.crate,1.5);else if(rnd()<.5&&!overlaps(x+1.6,z,1.5,1.5,0))addBox(x+1.6,z,1.5,1.5,1.5,M.crate)}n++}
-   for(let i=0;i<64;i++){const s=i%16/16*130-65,side=i>>4,r=2+rnd()*3;const x=side<2?s:(side===2?-64-rnd()*3:64+rnd()*3),z=side<2?(side?64+rnd()*3:-64-rnd()*3):s;addRock(x,z,r,false)}
+   edgeRocks()
+   if(MS>60)genArea(false,66);
    return {bushN:34,bushMats:[FL(0x6f7d3a),FL(0x5d6b32),FL(0x84884a)],bushScale:1}}},
  jungle:{name:'Jungle',desc:'Misty jungle with giant trees, tree-top decks, a stepped temple with catacombs below, trenches and hidden bunkers.',
   sky:0x9fc4b4,fog:[18,115],hemi:[0xd8f0d8,0x2a3a1e,.85],sun:[0xfff1c8,.7],
@@ -364,8 +367,8 @@ const MAPS={
    const bk=["^...","^...","####","#oo#","####","...v","...v"];addNet(-57,6,3.4,bk,'stone');addNet(45,-27,3.4,rot180(bk),'stone');
    SPOTS=[[0,35,10],[-8.75,35,2.5],[8.75,35,2.5],[-1.5,34.5,-3.4],[4.5,37.5,-3.4],[-17.5,-15.5,8],[22.5,16.5,8],[0,-28.5,-1.4],[-51,16.5,-3.4],[51,-16.5,-3.4],[-46,-38,4.5],[46,38,4.5],[-24,-4,0],[24,-6,0],[0,-12,0],[-30,-46,0],[30,46,0]];
    buildGround(makeTex('#3f6b2e',['44,79,34','107,143,58','92,70,40','60,96,40']));buildNets();
-   for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=88+Math.random()*20,h=40+Math.random()*25;bat(UC,M.bark,Math.cos(a)*r,h/2,Math.sin(a)*r,2.5,h,2.5,0,0,0,false);const s=14+Math.random()*8;bat(blobGeo,i%2?M.leaf:M.leaf3,Math.cos(a)*r,h,Math.sin(a)*r,s,s*.5,s,0,i,0,false)}
-   for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2,r=100;bat(blobGeo,i%2?M.hill:M.hill2,Math.cos(a)*r,0,Math.sin(a)*r,30,14+Math.random()*10,30,0,i,0,false)}
+   for(let i=0,N=ringN(34);i<N;i++){const a=i/N*Math.PI*2,r=MS+28+Math.random()*20,h=40+Math.random()*25;bat(UC,M.bark,Math.cos(a)*r,h/2,Math.sin(a)*r,2.5,h,2.5,0,0,0,false);const s=14+Math.random()*8;bat(blobGeo,i%2?M.leaf:M.leaf3,Math.cos(a)*r,h,Math.sin(a)*r,s,s*.5,s,0,i,0,false)}
+   for(let i=0,N=ringN(16);i<N;i++){const a=i/N*Math.PI*2+.2,r=MS+40;bat(blobGeo,i%2?M.hill:M.hill2,Math.cos(a)*r,0,Math.sin(a)*r,30,14+Math.random()*10,30,0,i,0,false)}
    sandbags();VEHP=[[-34,6],[34,-14],[-6,-8],[6,16],[-22,-50],[22,50]];for(const [x,z] of VEHP.slice(0,4))buildTurret(x,z);buildTank(-22,-50,'b',0);buildTank(22,50,'r',Math.PI);rack(1,-12,-46);rack(2,12,-46);rack(5,-30,-23);rack(6,30,-32);perkM('tough',-6,-44);perkM('cool',20,-6);perkM('dshot',-24,36);perkM('swift',36,-36);perkM('wind',-48,-8);rack(3,-17.5,-20.5,8);crateAt(0,35,10);papAt(-7.5,34.5,-3.4);barricade(-19.5,31.5,3,3,3.4,1000);barricade(19.5,31.5,3,3,3.4,1000);pyramid(0,35);
    bigTree(-20,-18,2.2,32);treeDeck(-20,-18,8,1);bigTree(20,14,2.2,34);treeDeck(20,14,8,-1);
    tower(-46,-38,4.5,0,1,M.log,M.plank,M.plank);tower(46,38,4.5,0,-1,M.log,M.plank,M.plank);
@@ -379,43 +382,108 @@ const MAPS={
    for(let n=0,tries=0;n<14&&tries<400;tries++){const x=(rnd()-.5)*104,z=(rnd()-.5)*92,t=rnd();if(reserved(x,z,2.5))continue;
      if(t<.5){const l=rnd()<.5;if(overlaps(x,z,l?5:.8,l?.8:5))continue;addBox(x,z,l?5:.8,l?.8:5,1.2+rnd()*1.8,rnd()<.5?M.stone:M.stone2)}else{const r=1+rnd()*1.4;if(overlaps(x,z,r*1.5,r*1.5))continue;addRock(x,z,r,true,0,M.stone2)}n++}
    for(let i=0;i<90;i++){const x=(rnd()-.5)*118,z=(rnd()-.5)*118;if(holeNear(x,z,1)||overlaps(x,z,.5,.5,.3))continue;const s=.6+rnd()*.6;for(let k=0;k<3;k++)bat(coneGeo,M.fern,x+(rnd()-.5),s*.4,z+(rnd()-.5),s*.5,s*.9,s*.5,(rnd()-.5)*.8,rnd()*6,(rnd()-.5)*.8,false)}
-   for(let i=0;i<70;i++){const s=i%18/18*132-66,side=(i/18)|0,x=side<2?s:(side===2?-66:66),z=side<2?(side?66:-66):s;if(side<4){const r=1+rnd()*1.2;bat(UC,M.bark,x,12,z,r,24,r,0,0,0,false);const b=5+rnd()*4;bat(blobGeo,M.leaf3,x,20+rnd()*6,z,b,b*.6,b)}}
+   edgeTrees()
+   if(MS>60)genArea(true,66);
    return {bushN:56,bushMats:[FL(0x3b7a2a),FL(0x2f6324),FL(0x4f8c35)],bushScale:1.1}}},
+ random:{name:'Random',desc:'A brand-new battlefield every battle, in a random look: sunset dunes, noon badlands, dusk canyon, misty jungle or green highlands. Bunkers, trenches, towers and cover are placed in mirrored pairs, so both teams get a fair half.',
+  sky:0xe9a06c,fog:[30,135],hemi:[0xffe2c0,0x6b4a2e,.8],sun:[0xfff0d8,.85],th:null,
+  prep(){seed=RSEED%2147483646+1;rnd();const th=THEMES[(rnd()*THEMES.length)|0];this.th=th;Object.assign(this,{sky:th.sky,fog:th.fog,hemi:th.hemi,sun:th.sun})},
+  build(){const J=this.th.J;SPOTS=[];
+   // underground: bunkers and trenches, each mirrored onto the other half
+   const BK=["^...","^...","####","#oo#","####","...v","...v"],TR=["^......","oooo...","...o...","...ooo.",".....o.",".....v."],
+     BIG=["^........^","^........^","##########","....##....","...####...","...#oo#...","...####...","....##....","....vv....","....vv...."],rects=[];
+   const tpls=[[BK,3.4],[TR,1.4],[BK,3.4],[TR,1.4]];if(MS>=85)tpls.push([BIG,3.4]);
+   const nNets=1+((rnd()*2)|0)+(MS>60?1:0)+(MS>90?1:0);
+   for(let k=0;k<nNets;k++){const [rows,D]=tpls[(rnd()*tpls.length)|0],w=rows[0].length*3,h=rows.length*3;
+     for(let t=0;t<40;t++){const x0=3*Math.round(((rnd()*2-1)*(MS-8)-w/2)/3),z0=-3*Math.round((6+h+rnd()*(MS-20-h))/3);
+       if(x0<-(MS-6)||x0+w>MS-6||z0<-(MS-14)||z0+h>-3)continue;
+       const near=(px,pz,m)=>px>x0-m&&px<x0+w+m&&pz>z0-m&&pz<z0+h+m;
+       if(P.some(([px,pz])=>near(px,pz,9)||near(-px,-pz,9))||near(-22,-(MS-10),6)||near(22,MS-10,6))continue;
+       if(rects.some(r=>x0<r[2]+3&&x0+w>r[0]-3&&z0<r[3]+3&&z0+h>r[1]-3))continue;
+       const st=J?(D>2?'stone':'mud'):(D>2?'bunker':'trench');addNet(x0,z0,D,rows,st);addNet(-x0-w,-z0-h,D,rot180(rows),st);
+       rects.push([x0,z0,x0+w,z0+h],[-x0-w,-z0-h,-x0,-z0]);break}}
+   buildGround(J?makeTex('#3f6b2e',['44,79,34','107,143,58','92,70,40','60,96,40']):makeTex('#d6a46b',['110,70,35','255,232,195']));buildNets();
+   if(J){for(let i=0,N=ringN(34);i<N;i++){const a=i/N*Math.PI*2,r=MS+28+Math.random()*20,h=40+Math.random()*25;bat(UC,M.bark,Math.cos(a)*r,h/2,Math.sin(a)*r,2.5,h,2.5,0,0,0,false);const q=14+Math.random()*8;bat(blobGeo,i%2?M.leaf:M.leaf3,Math.cos(a)*r,h,Math.sin(a)*r,q,q*.5,q,0,i,0,false)}
+     for(let i=0,N=ringN(16);i<N;i++){const a=i/N*Math.PI*2+.2,r=MS+40;bat(blobGeo,i%2?M.hill:M.hill2,Math.cos(a)*r,0,Math.sin(a)*r,30,14+Math.random()*10,30,0,i,0,false)}edgeTrees()}
+   else{for(let i=0,N=ringN(30);i<N;i++){const a=i/N*Math.PI*2,r=MS+32+Math.random()*18,h=12+Math.random()*24,w=8+Math.random()*8;bat(UC6,i%2?M.mesa1:M.mesa2,Math.cos(a)*r,h/2-1,Math.sin(a)*r,w,h,w,0,Math.random()*3,0,false)}edgeRocks()}
+   // vehicles: a tank behind each spawn and turrets in mirrored pairs
+   const tz=MS-10;VEHP=[[-22,-tz],[22,tz]];
+   for(let n=0,t=0;n<(MS>90?3:2)&&t<200;t++){const x=(rnd()*2-1)*(MS-14),z=(rnd()*2-1)*(MS-18);if(Math.hypot(x,z)<10||!genFits(x,z,3,3,4)||!genFits(-x,-z,3,3,4))continue;VEHP.push([x,z],[-x,-z]);n++}
+   for(const [x,z] of VEHP.slice(2))buildTurret(x,z);buildTank(-22,-tz,'b',0);buildTank(22,tz,'r',Math.PI);sandbags();
+   // Dino Rounds stations near the middle
+   const st=[g=>rack(1,...g),g=>rack(2,...g),g=>rack(5,...g),g=>rack(6,...g),g=>rack(3,...g),g=>perkM('tough',...g),g=>perkM('cool',...g),g=>perkM('dshot',...g),g=>perkM('swift',...g),g=>perkM('wind',...g),g=>crateAt(...g),g=>papAt(g[0],g[1],0)];
+   for(const f of st)for(let t=0;t<120;t++){const a=rnd()*6.283,r=10+rnd()*Math.min(40,MS-20),x=Math.cos(a)*r,z=Math.sin(a)*r;if(genFits(x,z,2.6,2.6,2)){f([x,z]);break}}
+   genArea(J,0);
+   return J?{bushN:Math.round(50*MS*MS/3600),bushMats:[FL(0x3b7a2a),FL(0x2f6324),FL(0x4f8c35)],bushScale:1.1}:{bushN:Math.round(32*MS*MS/3600),bushMats:[FL(0x6f7d3a),FL(0x5d6b32),FL(0x84884a)],bushScale:1}}},
  outpost:{name:'Outpost',hold:true,desc:'Holdout: a two-story concrete outpost in the desert with a basement. You start in the south-west room. Keep the boards up and buy doors to reach the rest.',
   sky:0xe9a06c,fog:[30,135],hemi:[0xffe2c0,0x6b4a2e,.8],sun:[0xfff0d8,.85],
   build(){addNet(-12,0,3.6,["#######.","#####>>.","#######.","#######."],'bunker');SPOTS=[];
-   buildGround(makeTex('#d6a46b',['110,70,35','255,232,195']));buildNets();for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=92+Math.random()*18,h=12+Math.random()*24,w=8+Math.random()*8;bat(UC6,i%2?M.mesa1:M.mesa2,Math.cos(a)*r,h/2-1,Math.sin(a)*r,w,h,w,0,Math.random()*3,0,false)}
+   buildGround(makeTex('#d6a46b',['110,70,35','255,232,195']));buildNets();for(let i=0,N=ringN(30);i<N;i++){const a=i/N*Math.PI*2,r=MS+32+Math.random()*18,h=12+Math.random()*24,w=8+Math.random()*8;bat(UC6,i%2?M.mesa1:M.mesa2,Math.cos(a)*r,h/2-1,Math.sin(a)*r,w,h,w,0,Math.random()*3,0,false)}
    building(OUTPOST);
    rack(2,-3,-10);rack(5,12,-3);perkM('swift',3,-9.5);crateAt(-3,6);rack(1,13,2);rack(3,-12,-9,4.3);rack(6,-3,8,4.3);perkM('dshot',12,-9,4.3);perkM('cool',12,9,4.3);papAt(-10.5,10.5,-3.6);perkM('wind',-10.5,1.5,-3.6);perkM('tough',4.5,10.5,-3.6);
    for(let n=0,tries=0;n<32&&tries<900;tries++){const x=(rnd()-.5)*110,z=(rnd()-.5)*110,t=rnd();if(reserved(x,z,2.5))continue;if(t<.55){const r=1.2+rnd()*1.8;if(overlaps(x,z,r*1.5,r*1.5))continue;addRock(x,z,r)}else{if(overlaps(x,z,1.5,1.5))continue;addBox(x,z,1.5,1.5,1.5,M.crate);if(rnd()<.4)addBox(x,z,1.5,1.5,1.5,M.crate,1.5)}n++}
-   for(let i=0;i<64;i++){const s=i%16/16*130-65,side=i>>4,r=2+rnd()*3;const x=side<2?s:(side===2?-64-rnd()*3:64+rnd()*3),z=side<2?(side?64+rnd()*3:-64-rnd()*3):s;addRock(x,z,r,false)}
+   edgeRocks()
    return {bushN:24,bushMats:[FL(0x6f7d3a),FL(0x5d6b32),FL(0x84884a)],bushScale:1}}},
  lodge:{name:'Lodge',hold:true,desc:'Holdout: a two-story timber lodge in the jungle with a stone cellar. You start in the middle hall. Keep the boards up and buy your way into both wings.',
   sky:0x9fc4b4,fog:[18,115],hemi:[0xd8f0d8,0x2a3a1e,.85],sun:[0xfff1c8,.7],
   build(){addNet(-18,-9,3.6,["####","####","####","#>>.","####","####"],'stone');SPOTS=[];
-   buildGround(makeTex('#3f6b2e',['44,79,34','107,143,58','92,70,40','60,96,40']));buildNets();for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=88+Math.random()*20,h=40+Math.random()*25;bat(UC,M.bark,Math.cos(a)*r,h/2,Math.sin(a)*r,2.5,h,2.5,0,0,0,false);const s=14+Math.random()*8;bat(blobGeo,i%2?M.leaf:M.leaf3,Math.cos(a)*r,h,Math.sin(a)*r,s,s*.5,s,0,i,0,false)}for(let i=0;i<16;i++){const a=i/16*Math.PI*2+.2,r=100;bat(blobGeo,i%2?M.hill:M.hill2,Math.cos(a)*r,0,Math.sin(a)*r,30,14+Math.random()*10,30,0,i,0,false)}
+   buildGround(makeTex('#3f6b2e',['44,79,34','107,143,58','92,70,40','60,96,40']));buildNets();for(let i=0,N=ringN(34);i<N;i++){const a=i/N*Math.PI*2,r=MS+28+Math.random()*20,h=40+Math.random()*25;bat(UC,M.bark,Math.cos(a)*r,h/2,Math.sin(a)*r,2.5,h,2.5,0,0,0,false);const s=14+Math.random()*8;bat(blobGeo,i%2?M.leaf:M.leaf3,Math.cos(a)*r,h,Math.sin(a)*r,s,s*.5,s,0,i,0,false)}for(let i=0,N=ringN(16);i<N;i++){const a=i/N*Math.PI*2+.2,r=MS+40;bat(blobGeo,i%2?M.hill:M.hill2,Math.cos(a)*r,0,Math.sin(a)*r,30,14+Math.random()*10,30,0,i,0,false)}
    building(LODGE);
    rack(2,-4,7.5);crateAt(-12,-6);rack(5,-15,7.5);rack(1,15,-7);perkM('swift',15,7);rack(3,-14,6,4.3);rack(6,0,6,4.3);perkM('dshot',14,-6,4.3);perkM('cool',14,6,4.3);papAt(-16.5,-7.5,-3.6);perkM('wind',-16.5,7.5,-3.6);perkM('tough',-10.5,-7.5,-3.6);
    for(let i=0;i<16;i++){const a=i/16*Math.PI*2+rnd()*.3,r=28+rnd()*16,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!overlaps(x,z,5,5,1)&&!reserved(x,z,3))bigTree(x,z,1.6+rnd()*1.2,28+rnd()*10)}
    for(let n=0,tries=0;n<30&&tries<500;tries++){const x=(rnd()-.5)*116,z=(rnd()-.5)*112;if(reserved(x,z,1.5)||overlaps(x,z,1,1,2))continue;smallTree(x,z);n++}
    for(let n=0,tries=0;n<8&&tries<300;tries++){const x=(rnd()-.5)*100,z=(rnd()-.5)*90,ax=rnd()<.5,l=6+rnd()*4;if(reserved(x,z,l/2)||overlaps(x,z,ax?l:1.4,ax?1.4:l))continue;bat(UC,M.log,x,.7,z,.7,l,.7,ax?0:Math.PI/2,0,ax?Math.PI/2:0);col(x,z,ax?l:1.4,ax?1.4:l,1.3);n++}
    for(let i=0;i<90;i++){const x=(rnd()-.5)*118,z=(rnd()-.5)*118;if(inBld(x,z,1)||holeNear(x,z,1)||overlaps(x,z,.5,.5,.3))continue;const s=.6+rnd()*.6;for(let k=0;k<3;k++)bat(coneGeo,M.fern,x+(rnd()-.5),s*.4,z+(rnd()-.5),s*.5,s*.9,s*.5,(rnd()-.5)*.8,rnd()*6,(rnd()-.5)*.8,false)}
-   for(let i=0;i<70;i++){const s=i%18/18*132-66,side=(i/18)|0,x=side<2?s:(side===2?-66:66),z=side<2?(side?66:-66):s;if(side<4){const r=1+rnd()*1.2;bat(UC,M.bark,x,12,z,r,24,r,0,0,0,false);const b=5+rnd()*4;bat(blobGeo,M.leaf3,x,20+rnd()*6,z,b,b*.6,b)}}
+   edgeTrees()
    return {bushN:40,bushMats:[FL(0x3b7a2a),FL(0x2f6324),FL(0x4f8c35)],bushScale:1.1}}}
 };
+const THEMES=[{n:'Sunset Dunes',J:0,sky:0xe9a06c,fog:[30,135],hemi:[0xffe2c0,0x6b4a2e,.8],sun:[0xfff0d8,.85]},
+  {n:'Noon Badlands',J:0,sky:0xc4d8e4,fog:[40,150],hemi:[0xffffff,0x7a5a3a,.85],sun:[0xffffff,.95]},
+  {n:'Dusk Canyon',J:0,sky:0xb98290,fog:[26,125],hemi:[0xffd6dc,0x4a3040,.75],sun:[0xffc8a0,.72]},
+  {n:'Misty Jungle',J:1,sky:0x9fc4b4,fog:[18,115],hemi:[0xd8f0d8,0x2a3a1e,.85],sun:[0xfff1c8,.7]},
+  {n:'Green Highlands',J:1,sky:0xa9cfe6,fog:[32,145],hemi:[0xeef8ff,0x3a4a2a,.9],sun:[0xffffff,.9]}];
+const ringN=n=>Math.round(n*(MS+40)/100);
+function edgeRocks(){const E=MS+4,N=Math.round(16*MS/60);for(let i=0;i<4*N;i++){const q=i%N/N*(2*E+2)-(E+1),side=(i/N)|0,r=2+rnd()*3;const x=side<2?q:(side===2?-E-rnd()*3:E+rnd()*3),z=side<2?(side?E+rnd()*3:-E-rnd()*3):q;addRock(x,z,r,false)}}
+function edgeTrees(){const E=MS+6,N=Math.round(18*MS/60);for(let i=0;i<4*N;i++){const q=i%N/N*(2*E)-E,side=(i/N)|0,x=side<2?q:(side===2?-E:E),z=side<2?(side?E:-E):q;const r=1+rnd()*1.2;bat(UC,M.bark,x,12,z,r,24,r,0,0,0,false);const b=5+rnd()*4;bat(blobGeo,M.leaf3,x,20+rnd()*6,z,b,b*.6,b)}}
+const genFits=(x,z,w,d,r)=>Math.abs(x)+w/2<MS-2&&Math.abs(z)+d/2<MS-2&&!reserved(x,z,r)&&!overlaps(x,z,w,d,1.5)&&!holeNear(x,z,Math.max(w,d)/2+1);
+// Fill the battlefield (or, with inner>0, only the ring outside the hand-made middle) with towers, walls, trees and cover.
+// Almost everything comes in mirrored pairs, (x,z) and (-x,-z), so each team's half matches the other's.
+function genArea(J,inner){const area=(MS*MS-inner*inner)/3600;
+  const pick=(m,zl)=>{for(let t=0;t<80;t++){const x=(rnd()*2-1)*(MS-m),z=(rnd()*2-1)*(zl??MS-12);if(Math.max(Math.abs(x),Math.abs(z))>=inner)return [x,z]}return null};
+  const both=(x,z,w,d,r)=>Math.hypot(x,z)>Math.max(w,d)+4&&genFits(x,z,w,d,r)&&genFits(-x,-z,w,d,r);
+  const loop=(n,tries,f)=>{for(let c=0,t=0;c<n&&t<tries;t++)if(f())c++};const wood=J?[M.log,M.plank,M.plank]:[];
+  loop(Math.max(1,Math.round(1.3*area)),250,()=>{const p=pick(10,MS-16);if(!p)return;const [x,z]=p,h=4.5+rnd()*1.2,ax=rnd()<.5,dx=ax?(rnd()<.5?1:-1):0,dz=ax?0:(rnd()<.5?1:-1),len=Math.ceil(h/.3)*.5,L=len+8;
+    const cx=x-dx*(L/2-2.5),cz=z-dz*(L/2-2.5);if(!both(cx,cz,dx?L:5,dz?L:5,3))return;
+    const a=Math.atan2(dz,dx)+(rnd()<.5?1:-1)*Math.PI/2,px=x+Math.cos(a)*7.5,pz=z+Math.sin(a)*7.5;if(!both(px,pz,1.8,1.8,1))return;
+    tower(x,z,h,dx,dz,...wood);tower(-x,-z,h,-dx,-dz,...wood);pad(px,pz,x,z,h);pad(-px,-pz,-x,-z,h);SPOTS.push([x,z,h],[-x,-z,h]);return true});
+  loop(Math.round(2.5*area),250,()=>{const p=pick(6);if(!p)return;const [x,z]=p,ax=rnd()<.5;if(!both(x,z,ax?6:1,ax?1:6,3))return;wwall(x,z,6,ax,J?M.stone:M.wall);wwall(-x,-z,6,ax,J?M.stone:M.wall);return true});
+  if(J){loop(Math.round(4.5*area),300,()=>{const p=pick(6);if(!p)return;const [x,z]=p,r=1.6+rnd()*1.2,h=28+rnd()*10;if(!both(x,z,5,5,3))return;bigTree(x,z,r,h);bigTree(-x,-z,r,h);return true});
+    loop(Math.round(26*area),700,()=>{const p=pick(3);if(!p)return;const [x,z]=p;if(!genFits(x,z,1,1,1.5))return;smallTree(x,z);return true});
+    loop(Math.round(4*area),300,()=>{const p=pick(6);if(!p)return;const [x,z]=p,ax=rnd()<.5,l=6+rnd()*4,w=ax?l:1.4,d=ax?1.4:l;if(!both(x,z,w,d,l/2))return;
+      for(const q of [1,-1]){bat(UC,M.log,x*q,.7,z*q,.7,l,.7,ax?0:Math.PI/2,0,ax?Math.PI/2:0);col(x*q,z*q,w,d,1.3)}return true});
+    loop(Math.round(8*area),400,()=>{const p=pick(4);if(!p)return;const [x,z]=p;if(rnd()<.5){const l=rnd()<.5,w=l?5:.8,d=l?.8:5,h=1.2+rnd()*1.8,m=rnd()<.5?M.stone:M.stone2;if(!both(x,z,w,d,2.5))return;addBox(x,z,w,d,h,m);addBox(-x,-z,w,d,h,m)}
+      else{const r=1+rnd()*1.4;if(!both(x,z,r*1.5,r*1.5,2.5))return;addRock(x,z,r,true,0,M.stone2);addRock(-x,-z,r,true,0,M.stone2)}return true});
+    for(let i=0;i<Math.round(80*area);i++){const p=pick(2);if(!p)continue;const [x,z]=p;if(holeNear(x,z,1)||overlaps(x,z,.5,.5,.3))continue;const q=.6+rnd()*.6;for(let k=0;k<3;k++)bat(coneGeo,M.fern,x+(rnd()-.5),q*.4,z+(rnd()-.5),q*.5,q*.9,q*.5,(rnd()-.5)*.8,rnd()*6,(rnd()-.5)*.8,false)}}
+  else loop(Math.round(20*area),900,()=>{const p=pick(5);if(!p)return;const [x,z]=p,t=rnd();
+    if(t<.38){if(!both(x,z,1.5,1.5,2.5))return;const two=rnd()<.4;for(const q of [1,-1]){addBox(x*q,z*q,1.5,1.5,1.5,M.crate);if(two)addBox(x*q,z*q,1.5,1.5,1.5,M.crate,1.5)}}
+    else if(t<.6){const l=rnd()<.5,w=l?6:.6,d=l?.6:6;if(!both(x,z,w,d,3))return;addBox(x,z,w,d,2.6,M.wall);addBox(-x,-z,w,d,2.6,M.wall)}
+    else if(t<.72){const l=rnd()<.5,w=l?7:2.8,d=l?2.8:7;if(!both(x,z,w,d,3.5))return;addBox(x,z,w,d,2.8,M.box);addBox(-x,-z,w,d,2.8,M.box)}
+    else{const r=1.2+rnd()*1.6;if(!both(x,z,r*1.5,r*1.5,2.5))return;addRock(x,z,r);addRock(-x,-z,r)}return true});
+  loop(Math.round(3.5*area),300,()=>{const p=pick(6);if(!p)return;const [x,z]=p;if(!both(x,z,2,2,2))return;SPOTS.push([x,z,0],[-x,-z,0]);return true});
+  if(inner>0&&MS>80)loop(1,200,()=>{const p=pick(14,MS-18);if(!p)return;const [x,z]=p;if(!both(x,z,3,3,4))return;VEHP.push([x,z],[-x,-z]);buildTurret(x,z);buildTurret(-x,-z);return true})}
 let grid=[];const GS=8,GN=37;
 const gi=v=>clamp(Math.floor((v+148)/GS),0,GN-1);
 const near=(x,z)=>grid[gi(x)+GN*gi(z)];
-function buildMap(name){
+function buildMap(name,size,rs){MS=MAPS[name].hold?60:(size||60);if(name==='random'){RSEED=rs||1+Math.floor(Math.random()*2e9);curSeed=RSEED}
   scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==UB&&o.geometry.type==='BufferGeometry')o.geometry.dispose()});
   world=new T.Group();scene.add(world);boxes=[];bushes=[];PADS=[];vehicles=[];VEHP=[];dinoObjs=[];dinoCols=[];dinoBars=[];INTER=[];EXITS=[];DINOP=[];crate=null;papRing=null;BLD=null;ENTRIES=[];DOORS=[];NAV=null;for(const c of chars){c.veh=null;c.wantVeh=null}spots.forEach(s=>s.g&&scene.remove(s.g));spots=[];cells.clear();seed=name==='desert'?11:29;
-  const m=MAPS[name];curMap=name;
-  scene.background.setHex(m.sky);scene.fog.color.setHex(m.sky);scene.fog.near=m.fog[0];scene.fog.far=m.fog[1];
+  const m=MAPS[name];curMap=name;placePosts(name==='random');if(m.prep)m.prep();
+  scene.background.setHex(m.sky);scene.fog.color.setHex(m.sky);scene.fog.near=m.fog[0];scene.fog.far=m.fog[1]+(MS-60)*.6;
   hemi.color.setHex(m.hemi[0]);hemi.groundColor.setHex(m.hemi[1]);hemiBase=m.hemi[2];sun.color.setHex(m.sun[0]);sun.intensity=m.sun[1];
   const o=m.build();flush();
   grid=Array.from({length:GN*GN},()=>[]);
   for(const b of boxes)for(let i=gi(b.x0-.6);i<=gi(b.x1+.6);i++)for(let j=gi(b.z0-.6);j<=gi(b.z1+.6);j++)grid[i+GN*j].push(b);
-  for(let n=0,tries=0;n<o.bushN&&tries<900;tries++){const x=(rnd()-.5)*112,z=(rnd()-.5)*104,r=1.3+rnd()*.6;
+  const bk=m.build===MAPS.random.build?1:MS*MS/3600;for(let n=0,tries=0;n<o.bushN*bk&&tries<900*bk;tries++){const x=(rnd()-.5)*(2*MS-8),z=(rnd()-.5)*(2*MS-16),r=1.3+rnd()*.6;
     if(reserved(x,z,r)||[[0,0],[r,0],[-r,0],[0,r],[0,-r]].some(([a,b])=>solid(x+a,.5,z+b)||floorAt(x+a,z+b,9)>0||cellAt(x+a,z+b)))continue;
     for(let k=0;k<4;k++){const s=(.6+rnd()*.5)*o.bushScale;bat(blobGeo,o.bushMats[k%3],x+(rnd()-.5)*r,.55+rnd()*.4,z+(rnd()-.5)*r,s*r*.75,s*1.15,s*r*.75,0,rnd()*6)}
     bushes.push({x,z,r});n++}
@@ -423,6 +491,8 @@ function buildMap(name){
   spots=SPOTS.map(([x,z,y])=>({x,z,y:floorAt(x,z,y+.3),u:null,g:null,t:Math.random()*3}));
   if(BLD)buildNav();if(state==='menu')showPosts(!m.hold);
 }
+function placePosts(spread){const k=spread?Math.min(MS/60,1.6):1;P.forEach((q,i)=>{q[0]=BASEP[i][0]*k;q[1]=BASEP[i][1]*k});
+  if(typeof posts==='undefined')return;posts.forEach((o,i)=>{o.x=P[i][0];o.z=P[i][1];o.pole.position.set(o.x,2.5,o.z);o.flag.position.set(o.x+.8,4.4,o.z);o.ring.position.set(o.x,.03,o.z)})}
 function solid(x,y,z){if(y<0){const c=cellAt(x,z);if(!c||y<-c.D)return true}for(const b of near(x,z))if(!b.off&&!(PASSB&&b.board)&&y<b.h&&y>=b.y0&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)return true;return false}
 function floorAt(x,z,y){const c=cellAt(x,z);let f=c&&(c.open||y<-.05)&&y>=-c.D-.1?-c.D:0;
   for(const b of near(x,z))if(!b.off&&b.h<=y+.35&&b.h>f&&x>b.x0-.25&&x<b.x1+.25&&z>b.z0-.25&&z<b.z1+.25)f=b.h;return f}
@@ -436,7 +506,7 @@ function collide(p,ox,oz,r=.4){
     const cx=clamp(p.x,b.x0,b.x1),cz=clamp(p.z,b.z0,b.z1),dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
     if(d2<r*r){if(d2>1e-6){const d=Math.sqrt(d2);p.x=cx+dx/d*r;p.z=cz+dz/d*r}
       else{const l=p.x-b.x0,ri=b.x1-p.x,n=p.z-b.z0,f=b.z1-p.z,m=Math.min(l,ri,n,f);if(m===l)p.x=b.x0-r;else if(m===ri)p.x=b.x1+r;else if(m===n)p.z=b.z0-r;else p.z=b.z1+r}}}
-  p.x=clamp(p.x,-60,60);p.z=clamp(p.z,-60,60)}
+  p.x=clamp(p.x,-MS,MS);p.z=clamp(p.z,-MS,MS)}
 const inBush=p=>bushes.some(u=>Math.hypot(p.x-u.x,p.z-u.z)<u.r);
 
 const COL={b:0x3d8bff,r:0xff4136,f:0xffb020};
@@ -489,10 +559,10 @@ const BUILD=[
 ];
 const GUNS=BUILD.map((f,i)=>{const g=new T.Group();f(g,GLOW[i]);return g});
 
-const S={mus:2,sfx:2,rounds:5,fb:0,fkills:20,bb:0,rb:0,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
+const S={size:'small',mus:2,sfx:2,rounds:5,fb:0,fkills:20,bb:0,rb:0,arena:'open',hmap:'outpost',dred:0,map:'desert',mode:'conquest',blue:10,red:10,tix:150,kills:50,diff:1,nades:3,ups:1,jet:1,load:[0,3]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('stickfront-setup')||'{}'))}catch(e){}
 S.load=Array.isArray(S.load)?S.load.filter(i=>W[i]&&!W[i].hide):[];if(!S.load.length)S.load=[0,3];if(![3,5,7].includes(S.rounds))S.rounds=5;if(!MAPS[S.map]||MAPS[S.map].hold)S.map='desert';if(!MAPS[S.hmap]||!MAPS[S.hmap].hold)S.hmap='outpost';
-const holdSel=()=>S.mode==='dino'&&S.arena==='hold',effMap=()=>holdSel()?S.hmap:S.map;
+const holdSel=()=>S.mode==='dino'&&S.arena==='hold',effMap=()=>holdSel()?S.hmap:S.map,effSize=()=>holdSel()?60:SIZES[S.size]||60;
 const save=()=>{try{localStorage.setItem('stickfront-setup',JSON.stringify(S))}catch(e){}};
 let G={mode:'conquest',diff:1,ups:1,jet:1};
 const D=()=>DIFF[G.diff];
@@ -523,12 +593,12 @@ const chars=[];
 const tickets={b:150,r:150},score={b:0,r:0},lv=W.map(()=>0);
 let state='menu',now=0,shake=0,wave=0,waveT=0;
 function spawnPoint(team){
-  if(G.mode==='ffa'&&state!=='menu'){let best=[0,0],bd=-1;for(let i=0;i<14;i++){const x=(Math.random()-.5)*104,z=(Math.random()-.5)*104;if(solid(x,.5,z)||cellAt(x,z))continue;let m=1e9;for(const o of chars)if(o.alive&&!o.dino&&o.team!==team)m=Math.min(m,Math.hypot(o.g.position.x-x,o.g.position.z-z));if(m>bd){bd=m;best=[x,z]}}return best}
+  if(G.mode==='ffa'&&state!=='menu'){let best=[0,0],bd=-1;for(let i=0;i<14;i++){const x=(Math.random()-.5)*(2*MS-16),z=(Math.random()-.5)*(2*MS-16);if(solid(x,.5,z)||cellAt(x,z))continue;let m=1e9;for(const o of chars)if(o.alive&&!o.dino&&o.team!==team)m=Math.min(m,Math.hypot(o.g.position.x-x,o.g.position.z-z));if(m>bd){bd=m;best=[x,z]}}return best}
   if(G.hold&&BLD){if(team==='b'){const s=BLD.start;return [s[0]+Math.random()*(s[2]-s[0]),s[1]+Math.random()*(s[3]-s[1])]}return edgePoint()}
   const foe=team==='b'?'r':'b';
   const owned=posts.filter(p=>p.owner===team&&!chars.some(c=>c.alive&&c.team===foe&&Math.hypot(c.g.position.x-p.x,c.g.position.z-p.z)<16));
   if(owned.length&&Math.random()<.55){const p=owned[(Math.random()*owned.length)|0],a=Math.random()*6.3;return [p.x+Math.cos(a)*3,p.z+Math.sin(a)*3]}
-  return [(Math.random()-.5)*80,team==='b'?-56+Math.random()*4:52+Math.random()*4]}
+  return [(Math.random()-.5)*MS*1.33,team==='b'?-(MS-4)+Math.random()*4:MS-8+Math.random()*4]}
 function spawn(c,at){const [x,z]=at||spawnPoint(c.team);c.g.position.set(x,0,z);collide(c.g.position);c.maxhp=G.mode==='dino'&&(c.isPlayer?perks.tough:c.remote&&c.perks&&c.perks.tough)?200:100;c.hp=c.maxhp;c.alive=true;c.dead=0;c.poof=false;c.vy=c.vx=c.vz=0;c.body.rotation.set(0,0,0);c.g.visible=true;c.yaw=c.team==='b'?0:Math.PI;c.target=null;c.goal=null;c.lastHit=-9;c.ncd=0;c.shield=0;c.dmgT=c.spdT=c.coolT=0;c.frozen=0;c.fuel=1;c.thrust=false;c.jetT=0;c.veh=null;c.wantVeh=null;c.jet.visible=!!G.jet;c.flame.visible=false;c.life=(c.life|0)+1;c.tx=c.g.position.x;c.ty=c.g.position.y;c.tz=c.g.position.z;c.tyaw=c.yaw;
   if(c.isPlayer||c.remote)c.nades=G.nades;else{setGun(c,BOTW[(Math.random()*BOTW.length)|0]);c.nades=D().n}}
 let NID=1;
@@ -607,7 +677,7 @@ const mf=m=>440*Math.pow(2,(m-69)/12);
 function musicStart(){if(!AC||musTimer)return;musT=AC.currentTime+.1;musStep=0;musTimer=setInterval(musicTick,60)}
 function setMood(m){if(MOODS[m])mood=m}
 function moodFor(){if(state==='menu'||!G)return 'menu';if(G.mode==='dino')return 'dino';if(G.mode==='shadow')return 'shadow';
-  if(G.mode==='deathmatch'||G.mode==='ffa')return 'fast';return /jungle/.test(curMap||'')?'jungle':'battle'}
+  if(G.mode==='deathmatch'||G.mode==='ffa')return 'fast';return curMap==='jungle'||curMap==='random'&&MAPS.random.th&&MAPS.random.th.J?'jungle':'battle'}
 function mnote(type,f,t,dur,vol,cut){const o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut||1400;
   const a=Math.min(.35,dur*.3);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.setValueAtTime(vol,t+dur*.7);g.gain.linearRampToValueAtTime(0,t+dur);
   o.connect(fl);fl.connect(g);g.connect(musBus);o.start(t);o.stop(t+dur+.05)}
@@ -785,7 +855,7 @@ function vehBot(c,dt){const v=c.veh;c.think-=dt;
     if(v.type==='turret'){c.vehT-=.5;if(!best&&c.vehT<=0){exitVeh(c);return}}
     else if(!c.goal||Math.hypot(c.goal.x-v.p.x,c.goal.z-v.p.z)<5||Math.random()<.02){
       if(G.mode==='conquest'){const open=posts.filter(s=>s.owner!==c.team).sort((a,b)=>Math.hypot(a.x-v.p.x,a.z-v.p.z)-Math.hypot(b.x-v.p.x,b.z-v.p.z));const s=open[0]||posts[(Math.random()*3)|0];c.goal={x:s.x+(Math.random()-.5)*8,z:s.z+(Math.random()-.5)*8}}
-      else{const f=chars.find(e=>e.alive&&e.team!==c.team);c.goal=f?{x:f.g.position.x,z:f.g.position.z}:{x:(Math.random()-.5)*80,z:(Math.random()-.5)*80}}}}
+      else{const f=chars.find(e=>e.alive&&e.team!==c.team);c.goal=f?{x:f.g.position.x,z:f.g.position.z}:{x:(Math.random()-.5)*MS*1.33,z:(Math.random()-.5)*MS*1.33}}}}
   const t=c.target;
   if(t){const q=chest(t),dx=q.x-v.p.x,dz=q.z-v.p.z,d=Math.hypot(dx,dz),dy=Math.atan2(dx,dz),dp=Math.atan2(q.y-(v.p.y+(v.type==='tank'?1.6:1.35)),d);
     if(v.type==='turret'){v.yaw+=angDiff(v.yaw,dy)*Math.min(1,dt*3.5);v.pitch+=(clamp(dp,-.45,.6)-v.pitch)*Math.min(1,dt*4)}else{v.tyaw+=angDiff(v.tyaw,dy)*Math.min(1,dt*2.5);v.pitch+=(clamp(dp,-.2,.5)-v.pitch)*Math.min(1,dt*3)}
@@ -922,7 +992,7 @@ function bot(c,dt){
         const s=open.length&&Math.random()<.75?open[0]:posts[(Math.random()*3)|0];const a=Math.random()*6.3,r=Math.random()*4.5;
         c.goal={x:s.x+Math.cos(a)*r,z:s.z+Math.sin(a)*r}}
     }else if(!c.goal||Math.random()<.08||Math.hypot(c.goal.x-p.x,c.goal.z-p.z)<2){
-      const f=foes[0]&&foes[0][0];c.goal=f?{x:f.g.position.x+(Math.random()-.5)*12,z:f.g.position.z+(Math.random()-.5)*12}:{x:(Math.random()-.5)*80,z:(Math.random()-.5)*80}}
+      const f=foes[0]&&foes[0][0];c.goal=f?{x:f.g.position.x+(Math.random()-.5)*12,z:f.g.position.z+(Math.random()-.5)*12}:{x:(Math.random()-.5)*MS*1.33,z:(Math.random()-.5)*MS*1.33}}
   }
   let mx=0,mz=0,speed=0;
   if(c.target){
@@ -1132,8 +1202,8 @@ function makeDino(kind){const g=new T.Group(),body=new T.Group();g.add(body);con
   const bb=new T.Box3().setFromObject(g),sz=bb.getSize(new T.Vector3());o.ice=new T.Mesh(UB,iceMat);o.ice.scale.set(sz.x*1.05,sz.y,sz.z*1.05);o.ice.position.y=sz.y/2;o.ice.visible=false;g.add(o.ice);
   o.flame={visible:false};return o}
 function edgePoint(maxD){let x=0,z=0;
-  if(G.hold){for(let i=0;i<40;i++){const a=Math.random()*6.3,r=30+Math.random()*12;x=clamp(Math.cos(a)*r,-58,58);z=clamp(Math.sin(a)*r,-58,58);if(!solid(x,.5,z)&&floorAt(x,z,.3)<.4&&!cellAt(x,z)&&!inBld(x,z,3))break}return [x,z]}for(let i=0;i<40;i++){const side=(Math.random()*4)|0,t=(Math.random()-.5)*110;x=side<2?t:(side===2?-58:58);z=side<2?(side?58:-58):t;
-  if(maxD){const b=chars.filter(c=>c.alive&&c.team==='b');const f=b[(Math.random()*b.length)|0];if(f){const a=Math.random()*6.3;x=clamp(f.g.position.x+Math.cos(a)*maxD,-58,58);z=clamp(f.g.position.z+Math.sin(a)*maxD,-58,58)}}
+  if(G.hold){for(let i=0;i<40;i++){const a=Math.random()*6.3,r=30+Math.random()*12;x=clamp(Math.cos(a)*r,-58,58);z=clamp(Math.sin(a)*r,-58,58);if(!solid(x,.5,z)&&floorAt(x,z,.3)<.4&&!cellAt(x,z)&&!inBld(x,z,3))break}return [x,z]}const E=Math.min(MS-2,68);for(let i=0;i<40;i++){const side=(Math.random()*4)|0,t=(Math.random()-.5)*(2*E-6);x=side<2?t:(side===2?-E:E);z=side<2?(side?E:-E):t;
+  if(maxD){const b=chars.filter(c=>c.alive&&c.team==='b');const f=b[(Math.random()*b.length)|0];if(f){const a=Math.random()*6.3;x=clamp(f.g.position.x+Math.cos(a)*maxD,-MS+2,MS-2);z=clamp(f.g.position.z+Math.sin(a)*maxD,-MS+2,MS-2)}}
   if(solid(x,.5,z)||floorAt(x,z,.3)>.4||cellAt(x,z))continue;
   if(chars.some(c=>c.alive&&c.team==='b'&&Math.hypot(c.g.position.x-x,c.g.position.z-z)<24))continue;break}return [x,z]}
 const dmgScale=()=>1+dinoRound*.03;
@@ -1360,7 +1430,7 @@ const MODES=[{v:'dino',l:'Dino Rounds',d:'Endless rounds of dinosaurs. Earn poin
   {v:'shadow',l:'Shadow Strike',d:'Online Versus only, players against players. Stand still and you vanish completely. Move and everyone can see you. Each round, both teams start on opposite sides with nothing but shurikens. Knocked out means out until the next round. The last team standing wins the round.'},
   {v:'survival',l:'Survival',d:'Your team against red waves that get bigger every round. Knocked-out teammates come back when a wave is cleared. How many waves can you last?'}];
 function seg(id,opts,key){const el=$(id);el.innerHTML=opts.map(o=>`<button data-v="${o.v}" aria-pressed="${S[key]==o.v}">${o.l}</button>`).join('');
-  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;S[key]=isNaN(+v)?v:+v;save();renderSetup();if(effMap()!==curMap)switchMap(effMap())}}
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;S[key]=isNaN(+v)?v:+v;save();renderSetup();if(effMap()!==curMap||effSize()!==MS)switchMap(effMap())}}
 const pics=[];
 {const r=new T.WebGLRenderer({antialias:true,alpha:true});r.setSize(240,92);r.setPixelRatio(1);const sc=new T.Scene();sc.add(new T.HemisphereLight(0xffffff,0x553322,1.1));const dl=new T.DirectionalLight(0xffffff,.6);dl.position.set(2,3,4);sc.add(dl);
  const c=new T.PerspectiveCamera(22,240/92,.1,20);
@@ -1369,7 +1439,7 @@ const pics=[];
  r.dispose();if(r.forceContextLoss)r.forceContextLoss()}
 function renderSetup(){
   const hs=holdSel();seg('sArena',[{v:'open',l:'Open field'},{v:'hold',l:'Holdout'}],'arena');$('rowArena').style.display=S.mode==='dino'?'flex':'none';
-  seg('sMap',Object.entries(MAPS).filter(([v,m])=>!!m.hold===hs).map(([v,m])=>({v,l:m.name})),hs?'hmap':'map');$('mapDesc').textContent=MAPS[effMap()].desc;
+  seg('sMap',Object.entries(MAPS).filter(([v,m])=>!!m.hold===hs).map(([v,m])=>({v,l:m.name})),hs?'hmap':'map');$('mapDesc').textContent=MAPS[effMap()].desc;seg('sSize',[['small','Small'],['medium','Medium'],['large','Large']].map(([v,l])=>({v,l})),'size');$('rowSize').style.display=hs?'none':'flex';
   $('rowDred').style.display=S.mode==='dino'?'flex':'none';$('oDred').textContent=S.dred?S.dred:'None';$('rowJet').style.display=hs?'none':'flex';
   if(S.mode==='shadow'&&!NET.host){S.mode='conquest';save()}
   seg('sMode',NET.host?MODES:MODES.filter(m=>m.v!=='shadow'),'mode');
@@ -1398,11 +1468,12 @@ $('ctl').textContent=(isTouch?'Left thumb moves · right thumb looks · hold FIR
 
 const over=$('over'),hud=$('hud'),touchUI=$('touch'),deadEl=$('dead'),msgEl=$('msg'),rot=$('rot'),scope=$('scope'),cross=$('cross'),warn=$('warn');
 function attract(){clearBots();nameN=0;for(let i=0;i<19;i++)addBot(i<9?'b':'r')}
-function switchMap(name){$('load').style.display='grid';setTimeout(()=>{buildMap(name);if(state==='menu')attract();$('load').style.display='none'},30)}
+function switchMap(name){$('load').style.display='grid';setTimeout(()=>{buildMap(name,effSize());if(state==='menu')attract();$('load').style.display='none'},30)}
 function deploy(cfg){cfg=cfg||spCfg();
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
   if(isTouch){try{const fs=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(fs&&fs.then)fs.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(_){}}
-  const hs=cfg.mode==='dino'&&cfg.arena==='hold',mp=hs?cfg.hmap:cfg.map;if(curMap!==mp)buildMap(mp);
+  const hs=cfg.mode==='dino'&&cfg.arena==='hold',mp=hs?cfg.hmap:cfg.map,ms=hs?60:SIZES[cfg.size]||60;if(mp==='random'&&!cfg.seed)cfg.seed=1+Math.floor(Math.random()*2e9);
+  if(curMap!==mp||MS!==ms||mp==='random'&&curSeed!==cfg.seed)buildMap(mp,ms,cfg.seed);if(mp==='random')setTimeout(()=>toast(`Random map: ${MAPS.random.th.n}`,0xffd23f),600);
   const sh=cfg.mode==='shadow';ghost(player,false);
   const ffa=cfg.mode==='ffa';G={mode:cfg.mode,diff:cfg.diff,ups:cfg.mode==='dino'||sh?0:cfg.ups,jet:hs||sh?0:cfg.jet,hold:hs&&!!BLD,nades:sh?0:cfg.nades,kills:ffa?cfg.fkills||20:cfg.kills,rounds:cfg.rounds||5};
   if(BLD)resetHoldout();
@@ -1457,7 +1528,7 @@ const netMyTeam=()=>(NET.host?NET.coopNow:NET.coop)?'b':NET.tm;
 const netPeerTeam=pr=>NET.coopNow?'b':pr.tm==='r'?'r':'b';
 const netHumans=team=>(netMyTeam()===team?1:0)+NET.players.filter(p=>netPeerTeam(p.presence)===team).length;
 const gp=patch=>{if(NET.gr)NET.gr.presence(patch).catch(()=>{})};
-function spCfg(){return {fb:S.fb,fkills:S.fkills,bb:S.bb,rb:S.rb,rounds:S.rounds,mode:S.mode,map:S.map,hmap:S.hmap,arena:S.arena,diff:S.diff,ups:S.ups,jet:S.jet,nades:S.nades,tix:S.tix,kills:S.kills,blue:S.blue,red:S.red,dred:S.dred}}
+function spCfg(){return {size:S.size,fb:S.fb,fkills:S.fkills,bb:S.bb,rb:S.rb,rounds:S.rounds,mode:S.mode,map:S.map,hmap:S.hmap,arena:S.arena,diff:S.diff,ups:S.ups,jet:S.jet,nades:S.nades,tix:S.tix,kills:S.kills,blue:S.blue,red:S.red,dred:S.dred}}
 function netEv(d){if(NET.host&&NET.st==='play')NET.ev.push({t:now,d:[++NET.evOut,...d]})}
 function netDropChar(c){if(c.veh)exitVeh(c);scene.remove(c.g);const i=chars.indexOf(c);if(i>=0)chars.splice(i,1)}
 
@@ -1544,7 +1615,7 @@ function netFromClient(p){const pr=p.presence;if(NET.st!=='play'||(state!=='play
 c.vi=Array.isArray(pr.vi)&&pr.vi.length>=8?pr.vi:null;
   const vr=pr.vr;if(Array.isArray(vr)&&num(vr[0])>(c.vrSeq|0)){c.vrSeq=num(vr[0]);const i=vr[1]|0;
     if(i===-1){if(c.veh)exitVeh(c)}else{const v=vehicles[i];if(c.alive&&v&&!c.veh&&!v.rider&&!v.dead&&!v.off&&(v.type==='turret'||v.team===c.team)){const e=entryOf(v),p=c.g.position;if(Math.hypot(e.x-p.x,e.z-p.z)<(v.type==='tank'?5:3)&&Math.abs(p.y-v.p.y)<1.6)enterVeh(c,v)}}}
-  if(Array.isArray(q)&&q.length>=9&&c.alive&&!c.veh&&q[0]===c.life&&q[8]===(c.tpn|0)){c.tx=clamp(num(q[1])/100,-61,61);c.ty=clamp(num(q[2])/100,-8,40);c.tz=clamp(num(q[3])/100,-61,61);
+  if(Array.isArray(q)&&q.length>=9&&c.alive&&!c.veh&&q[0]===c.life&&q[8]===(c.tpn|0)){c.tx=clamp(num(q[1])/100,-MS-1,MS+1);c.ty=clamp(num(q[2])/100,-8,40);c.tz=clamp(num(q[3])/100,-MS-1,MS+1);
     c.tyaw=num(q[4])/100;c.pitch=clamp(num(q[5])/100,-.9,.8);const w=q[6]|0;if(W[w]&&w!==c.w)setGun(c,w);c.thrust=!!(q[7]&1)&&!!G.jet}
   if(Array.isArray(pr.sh))for(const e of pr.sh){if(!Array.isArray(e)||!(num(e[0])>c.lastSeq))continue;c.lastSeq=num(e[0]);if(!c.alive)continue;
     const p0=c.g.position,eye=V(p0.x,p0.y+1.4,p0.z);let from=V(num(e[2])/100,num(e[3])/100,num(e[4])/100);if(from.distanceTo(eye)>4)from=eye;
@@ -1556,7 +1627,7 @@ function netBuy(c,it){if(!it||!c.alive)return false;const p=c.g.position;if(Math
   if(it.shared){if(it.on&&!it.on())return false;const cost=it.cost();if(cost===null||(c.pts|0)<cost)return false;c.pts-=cost;it.act();return true}
   const cost=it.price|0;if(!cost||(c.pts|0)<cost)return false;c.pts-=cost;if(it.perk){c.perks[it.perk]=true;if(it.perk==='tough'){c.maxhp=200;c.hp=200}}return true}
 function netG(){const lob=NET.st==='lobby',c=lob?spCfg():NET.cfg;
-  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds,fb:c.fb,fkills:c.fkills,bb:c.bb,rb:c.rb}}
+  return {id:NET.gid,st:NET.st,w:NET.win,coop:(lob?netCoop():NET.coopNow)?1:0,hn:myName,mode:c.mode,map:c.map,diff:c.diff,ups:c.ups,jet:c.jet,nades:c.nades,tix:c.tix,kills:c.kills,blue:c.blue,red:c.red,size:c.size,seed:c.seed,arena:c.arena,hmap:c.hmap,dred:c.dred,rounds:c.rounds,fb:c.fb,fkills:c.fkills,bb:c.bb,rb:c.rb}}
 function netSnap(){const r=v=>Math.round(v*10),h=v=>Math.round((v||0)*100);
   return {c:chars.filter(o=>!o.dino).map(o=>{const p=o.g.position;return [o.nid,o.team==='r'?1:(o.team||'')[0]==='f'?2:0,o.ni===undefined?-1:o.ni,r(p.x),r(p.y),r(p.z),h(o.yaw),h(o.pitch),Math.max(0,Math.ceil(o.hp)),
       (o.alive?1:0)|(o.g.visible?2:0)|(o.thrust?4:0)|(o.frozen>0?8:0)|(o.jet.visible?16:0)|(o.hid?32:0),o.w,o.sc|0,o.life|0,Math.ceil(o.shield||0),o.tpn|0,G.mode==='dino'?(o.isPlayer?pts:o.pts|0):0,o.kills|0]}),
@@ -1580,7 +1651,7 @@ function netAd(){if(!NET.room||!NET.host)return;const lob=NET.st==='lobby',c=lob
 // ---- guest side ----
 function netCfgSafe(g){if(!['conquest','deathmatch','survival','dino','shadow','ffa'].includes(g.mode)||!MAPS[g.map]||MAPS[g.map].hold)return null;const dino=g.mode==='dino';
   const n=(v,a,b,d)=>{v=+v;return Number.isFinite(v)?clamp(Math.round(v),a,b):d};
-  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5,fkills:[10,20,30,50].includes(+g.fkills)?+g.fkills:20,fb:n(g.fb,0,15,0),bb:n(g.bb,0,15,0),rb:n(g.rb,0,15,0)}}
+  return {mode:g.mode,map:g.map,hmap:MAPS[g.hmap]&&MAPS[g.hmap].hold?g.hmap:'outpost',arena:dino&&g.arena==='hold'?'hold':'open',diff:n(g.diff,0,2,1),ups:n(g.ups,0,1,1),jet:n(g.jet,0,1,1),nades:n(g.nades,0,9,3),tix:n(g.tix,1,999,150),kills:n(g.kills,1,999,50),blue:n(g.blue,1,16,10),red:n(g.red,1,16,10),dred:dino?n(g.dred,0,16,0):0,rounds:[3,5,7].includes(+g.rounds)?+g.rounds:5,size:SIZES[g.size]?g.size:'small',seed:n(g.seed,1,2e9,0),fkills:[10,20,30,50].includes(+g.fkills)?+g.fkills:20,fb:n(g.fb,0,15,0),bb:n(g.bb,0,15,0),rb:n(g.rb,0,15,0)}}
 function netFromHost(pr){const g=pr.g;NET.hostName=String(g.hn||'Host').slice(0,20);NET.coop=!!g.coop;if(pr.s)NET.hostUpd=performance.now();NET.st=String(g.st);NET.gview=g;
   NET.names=pr.nm&&typeof pr.nm==='object'?pr.nm:{};const pm=pr.pm&&typeof pr.pm==='object'?pr.pm:{};NET.myNid=num(pm[NET.myPeer])||0;
   const ev=Array.isArray(pr.ev)?pr.ev:[];
@@ -1804,7 +1875,7 @@ function onlineRender(){const el=$('online');if(el.hidden)return;
     if(!wn)el.append(hh('p',{cls:'ol-note',text:'Waiting for friends to join. They open this page, tap Online, and type your code.'}));
     const nB=pl.filter(q=>q[1]==='b').length,nR=pl.filter(q=>q[1]==='r').length;
     const bad=sh?(!nB||!nR?'Shadow Strike needs at least one player on blue and one on red. Ask a friend to switch teams.':''):ffa?(pl.length+S.fb<2?'Free-for-all needs at least two fighters. Add bots, or wait for a friend.':''):coop?'':(!nB&&!S.bb?'Blue team is empty. Add blue bots, or have someone switch to blue.':!nR&&!S.rb?'Red team is empty. Add red bots, or have someone switch to red.':'');
-    const mapN=MAPS[effMap()].name,dif=DIFF[S.diff].name;
+    const mapN=MAPS[effMap()].name+(effSize()>60?` (${S.size})`:''),dif=DIFF[S.diff].name;
     el.append(hh('section',null,hh('h2',{text:'Battle'}),hh('p',{cls:'ol-note',text:sh?`Shadow Strike on ${mapN}. Players only, no bots. Stand still to vanish, move to be seen. Shurikens only. First team to win ${S.rounds} rounds wins.`
       :ffa?`Free-for-all on ${mapN} · ${dif} bots. No teams. The first to ${S.fkills} knockouts wins.`:dino?`Dino Rounds on ${mapN} · ${dif}. Each player earns and spends their own points.`:`${modeL(S.mode)} on ${mapN} · ${dif} bots.`}),
       bad?hh('p',{cls:'ol-note ol-warn',text:bad}):null,hh('button',{cls:'big alt',text:'Change settings',on:showSetup})));
@@ -1827,7 +1898,7 @@ function gamesList(){if(NET.status!=='ok'||NET.p2p)return [];if(!NET.ads.length)
   return NET.ads.map(a=>hh('div',{cls:'ol-row'},hh('div',null,hh('b',{text:`${a.n}'s game`}),hh('div',{cls:'ol-note',text:[a.m,a.mp,a.v,`${a.k} player${a.k===1?'':'s'}`,a.st==='play'?'battle on':a.st==='over'?'between battles':''].filter(Boolean).join(' · ')})),
     hh('button',{cls:'big',text:'Join',on:()=>netJoin(a)})))}
 
-buildMap(effMap());attract();renderSetup();
+buildMap(effMap(),effSize());attract();renderSetup();
 
 let last=performance.now(),orbit=0,buffStr='';
 function loop(t){
@@ -1901,6 +1972,7 @@ function loop(t){
     hemi.intensity=hemiBase;vm.visible=false;orbit+=dt*.05;cam.position.set(Math.sin(orbit)*62,32,Math.cos(orbit)*62);cam.lookAt(0,0,0);
   }
   netTick(dt);
+  {const fx=Math.round(cam.position.x/4)*4,fz=Math.round(cam.position.z/4)*4;sun.position.set(fx-40,60,fz-25);sun.target.position.set(fx,0,fz)}
   R.render(scene,cam);
 }
 requestAnimationFrame(loop);

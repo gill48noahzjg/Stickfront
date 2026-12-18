@@ -18,6 +18,17 @@ On the website, phones talk through the free public [EMQX MQTT relay](https://ww
 
 It's built for a phone held sideways, and it also works with a mouse and keyboard.
 
+## Maps
+
+- **Map size:** Small (the original, about 120 m across), Medium (about 170 m) or Large (about 230 m). On Desert and Jungle, bigger sizes keep the hand-made middle and add generated outskirts with towers, jump pads, walls, cover and extra pickups. Holdout buildings are always Small.
+- **Random:** a brand-new battlefield every battle, in one of five looks (Sunset Dunes, Noon Badlands, Dusk Canyon, Misty Jungle, Green Highlands). Bunkers, trenches, towers, walls, trees and cover are placed in mirrored pairs so both teams get a fair half. Online, everyone gets the same map because the host shares the map's seed.
+
+## Sound
+
+- Softer, filtered sound effects with a limit on how many play at once. Your own sounds come first, distant bot fire is thinned out, and a limiter keeps loud moments from distorting.
+- Generated background music with moods for the menu, battles, jungle maps, fast modes, Dino Rounds and Shadow Strike.
+- Music (Off, Low, Medium, High) and Sound effects (Low, Medium, High) settings on the setup screen.
+
 ## Features
 
 - **Two maps**
