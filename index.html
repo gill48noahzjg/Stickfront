@@ -1657,7 +1657,7 @@ function shadowTick(dt){if(waveT>0){waveT-=dt;if(waveT<=0)shadowStart();return}
   if(w&&score[w]>=G.rounds){finish(w);return}
   toast(w?`${w==='b'?'Blue':'Red'} wins round ${wave}`:`Round ${wave} is a draw`,w==='b'?0x7cc4ff:w==='r'?0xff8a7a:0xdfe8f0);waveT=4}
 function ffaLeader(){let top=null;for(const c of chars)if(!c.dino&&(c.team||'')[0]==='f'&&(!top||(c.kills|0)>(top.kills|0)||(c.kills|0)===(top.kills|0)&&c.isPlayer))top=c;return top}
-function finish(w){const me=player.team;if(G.mode==='ffa'){const wc=chars.find(c=>c.team===w),nm=wc?(wc.isPlayer?'You':wc.name):'Someone';return endGame(w===me?'VICTORY':'DEFEAT',`${nm} reached ${G.kills} knockouts first. You got ${player.kills|0}.`,w)}if(G.mode==='shadow'){const o=w==='b'?'r':'b';return endGame(w===me?'VICTORY':'DEFEAT',`${w==='b'?'Blue':'Red'} won ${score[w]} rounds to ${score[o]}.`,w)}if(G.mode==='dino'){const n=Math.max(0,dinoRound-1);return endGame('EXTINCT',`Your team survived ${n} round${n===1?'':'s'} of dinosaurs. You scored ${pts.toLocaleString()} points.`)}if(w!=='b'&&w!=='r'){const n=Math.max(0,wave-1);return endGame('GAME OVER',`Your team survived ${n} wave${n===1?'':'s'} and fell on wave ${wave}.`,'s')}
+function finish(w){const me=player.team;if(G.mode==='ffa'){const wc=chars.find(c=>c.team===w),nm=wc?(wc.isPlayer?'You':wc.name):'Someone';return endGame(w===me?'VICTORY':'DEFEAT',`${nm} reached ${G.kills} knockouts first. You got ${player.kills|0}.`,w)}if(G.mode==='shadow'&&(w==='b'||w==='r')){const o=w==='b'?'r':'b';return endGame(w===me?'VICTORY':'DEFEAT',`${w==='b'?'Blue':'Red'} won ${score[w]} rounds to ${score[o]}.`,w)}if(G.mode==='dino'){const n=Math.max(0,dinoRound-1);return endGame('EXTINCT',`Your team survived ${n} round${n===1?'':'s'} of dinosaurs. You scored ${pts.toLocaleString()} points.`)}if(w!=='b'&&w!=='r'){const n=Math.max(0,wave-1);return endGame('GAME OVER',`Your team survived ${n} wave${n===1?'':'s'} and fell on wave ${wave}.`,'s')}
   const o=w==='b'?'r':'b',tt=w===me?'VICTORY':'DEFEAT';
   if(G.mode==='conquest')endGame(tt,`The ${o==='r'?'red':'blue'} army ran out of reinforcements.`,w);
   else endGame(tt,`${w==='b'?'Blue':'Red'} reached ${G.kills} knockouts first, ${score[w]} to ${score[o]}.`,w)}
@@ -1820,6 +1820,7 @@ function loop(t){
     else if(G.mode==='conquest'){if(tickets.r<=0)finish('b');else if(tickets.b<=0)finish('r')}
     else if(G.mode==='deathmatch'){if(score.b>=G.kills)finish('b');else if(score.r>=G.kills)finish('r')}
     else if(G.mode==='ffa'){const top=ffaLeader();if(top&&top.kills>=G.kills)finish(top.team)}
+    else if(G.mode==='shadow');// rounds decide the winner (shadowTick)
     else if(G.mode==='dino'){if(!chars.some(c=>c.team==='b'&&c.alive)){const n=Math.max(0,dinoRound-1);endGame('EXTINCT',`You survived ${n} round${n===1?'':'s'} of dinosaurs and scored ${pts.toLocaleString()} points.`)}}
     else if(!chars.some(c=>c.team==='b'&&c.alive))finish('s');
   }else{
